@@ -47,12 +47,13 @@ let VIEW=null;
 function save(){lss('gfF',S);}
 
 /* ---------- data (one small request: 5x5 grid, 3 hours) ---------- */
+function DR(){return Math.max(40,S.R);}
 function centre(){return POS?{lat:POS.lat,lon:POS.lon}:S.pos||(TASK&&TASK.pts&&TASK.pts[0]?{lat:TASK.pts[0].lat,lon:TASK.pts[0].lon}:null);}
 function dist(a,b){const dy=(a.lat-b.lat)*KM,dx=(a.lon-b.lon)*KM*Math.cos((a.lat+b.lat)/2*D);return Math.hypot(dx,dy);}
 async function getData(){
  const c=centre();if(!c){$('msg').textContent='No position yet. Tap Pos to enter one, or wait for GPS.';return;}
  if(fetching)return;fetching=true;lastTry=Date.now();$('msg').textContent='';
- const R=S.R,dLat=R/2/KM,dLon=dLat/Math.cos(c.lat*D),la=[],lo=[];
+ const R=DR(),dLat=R/2/KM,dLon=dLat/Math.cos(c.lat*D),la=[],lo=[];
  for(let i=0;i<5;i++)for(let j=0;j<5;j++){la.push((c.lat+(i-2)*dLat).toFixed(3));lo.push((c.lon+(j-2)*dLon).toFixed(3));}
  const u='https://api.open-meteo.com/v1/forecast?latitude='+la.join(',')+'&longitude='+lo.join(',')+'&hourly=boundary_layer_height,temperature_2m,dew_point_2m,wind_speed_10m,wind_direction_10m,wind_speed_850hPa,wind_direction_850hPa,cape,sensible_heat_flux,shortwave_radiation&wind_speed_unit=kn&timezone=auto&forecast_hours=3';
  try{const ac=new AbortController();const to=setTimeout(()=>ac.abort(),25000);
@@ -74,7 +75,7 @@ function build(a,c,dLat,dLon){
    o.w10.push(r.wind_speed_10m[h]);o.d10.push(r.wind_direction_10m[h]);o.w85.push(r.wind_speed_850hPa[h]);o.d85.push(r.wind_direction_850hPa[h]);o.cape.push(r.cape[h]);
    o.wst.push(+(B0>0?Math.cbrt(B0*zi)*1.944:0).toFixed(1));o.bsr.push(+Math.min(50,B0*zi/(us*us*dU)).toFixed(1));});
   H.push(o);}
- return {c,lat0:c.lat-2*dLat,lon0:c.lon-2*dLon,dLat,dLon,off:a[0].utc_offset_seconds||0,tz:a[0].timezone_abbreviation||'',t,H,fetched:Date.now(),R:S.R};}
+ return {c,lat0:c.lat-2*dLat,lon0:c.lon-2*dLon,dLat,dLon,off:a[0].utc_offset_seconds||0,tz:a[0].timezone_abbreviation||'',t,H,fetched:Date.now(),R:DR()};}
 function hidx(){if(!G)return 0;const nl=Date.now()+G.off*1000;let i=0;G.t.forEach((x,k)=>{if(x<=nl)i=k;});return Math.min(G.H.length-1,i+S.hi);}
 function samp(a,lat,lon){const fy=Math.min(3.999,Math.max(0,(lat-G.lat0)/G.dLat)),fx=Math.min(3.999,Math.max(0,(lon-G.lon0)/G.dLon)),y=Math.floor(fy),x=Math.floor(fx),ty=fy-y,tx=fx-x,g=(i,j)=>a[j*5+i];
  return (g(x,y)*(1-tx)+g(x+1,y)*tx)*(1-ty)+(g(x,y+1)*(1-tx)+g(x+1,y+1)*tx)*ty;}
@@ -117,7 +118,7 @@ function drawBase(){
  if(TASK&&TASK.wps)TASK.wps.filter(w=>Math.abs(w.lon-VC.lon)*KM*cl<R&&Math.abs(w.lat-VC.lat)*KM<R).forEach(w=>{ctx.font='10px sans-serif';const t=w.n.replace(/^\d+/,''),ww=ctx.measureText(t).width,x=X(w.lon),y=Y(w.lat),r={x:x+4,y:y-11,w:ww+2,h:12};
   if(placed.some(q=>r.x<q.x+q.w&&r.x+r.w>q.x&&r.y<q.y+q.h&&r.y+r.h>q.y))return;placed.push(r);ctx.fillStyle='#333';ctx.beginPath();ctx.arc(x,y,2,0,7);ctx.fill();ctx.strokeStyle='#fff';ctx.strokeText(t,x+4,y-3);ctx.fillText(t,x+4,y-3);});
  ctx.restore();ctx.strokeStyle='#000';ctx.lineWidth=1;ctx.strokeRect(0,0,MW,MH);
- const sk=R>=80?50:20;ctx.fillStyle='#000';ctx.fillRect(8,MH-14,sk/(2*R)*MW,4);ctx.font='bold 11px sans-serif';ctx.strokeStyle='#fff';ctx.lineWidth=3;ctx.strokeText(sk+' km',8,MH-18);ctx.fillText(sk+' km',8,MH-18);
+ const sk=R>=80?50:R>=40?20:10;ctx.fillStyle='#000';ctx.fillRect(8,MH-14,sk/(2*R)*MW,4);ctx.font='bold 11px sans-serif';ctx.strokeStyle='#fff';ctx.lineWidth=3;ctx.strokeText(sk+' km',8,MH-18);ctx.fillText(sk+' km',8,MH-18);
  // legend
  const lx=8,ly=MH+16,lw=MW-16;for(let i=0;i<lw;i++){const cc=color(rn,tm(lo+(hi-lo)*i/lw)*stops[stops.length-1][0]);ctx.fillStyle='rgb('+cc.map(Math.round)+')';ctx.fillRect(lx+i,ly,1,12);}
  ctx.strokeStyle='#000';ctx.lineWidth=1;ctx.strokeRect(lx,ly,lw,12);ctx.fillStyle='#000';ctx.font='11px sans-serif';const rg=hi-lo;
@@ -159,14 +160,14 @@ function ui(){const b1=$('b1'),b2=$('b2');b1.innerHTML=b2.innerHTML='';
  B(b2,S.asl?'ASL':'AGL',false,()=>{S.asl=!S.asl;save();ui();drawBase();});
  B(b2,'Bands',S.band,()=>{S.band=!S.band;save();ui();drawBase();});
  B(b2,'Auto rng',S.auto,()=>{S.auto=!S.auto;save();ui();drawBase();});
- B(b2,S.R+' km',false,()=>{S.R=S.R===40?60:S.R===60?100:40;save();ui();VC=centre()||VC;getData();});
+ B(b2,S.R+' km',false,()=>{S.R=S.R===20?40:S.R===40?60:S.R===60?100:20;save();ui();VC=centre()||VC;getData();});
  B(b2,'Refresh',false,()=>{VC=centre()||VC;getData();});
  B(b2,'GPS',WATCH!==null,gpsToggle);
  B(b2,'Pos',false,()=>{const s=prompt('Enter position as: lat, lon (decimal or 32 12 57 S, 148 13 28 E)');if(!s)return;const m=s.split(/,|;/);if(m.length<2)return;const la=pc(m[0],true),lo=pc(m[1],false);if(isNaN(la)||isNaN(lo)){$('msg').textContent='Could not read that position.';return;}S.pos={lat:la,lon:lo};save();VC=null;VC=centre();getData();});}
 function pc(s,isLat){s=String(s).trim();const hem=(s.match(/[NSEW]/i)||[''])[0].toUpperCase();const neg=/^\s*-/.test(s)||hem==='S'||hem==='W';const n=(s.replace(/[NSEW]/gi,'').replace(/^\s*[-+]/,'').match(/\d+(?:\.\d+)?/g)||[]).map(Number);if(!n.length)return NaN;const v=n[0]+(n[1]||0)/60+(n[2]||0)/3600;if(v>(isLat?90:180))return NaN;return neg?-v:v;}
 function dms(v,la){const t=Math.round(Math.abs(v)*3600),d=Math.floor(t/3600),m=Math.floor(t%3600/60),s=t%60;return d+'°'+String(m).padStart(2,'0')+"'"+String(s).padStart(2,'0')+'"'+(la?(v<0?'S':'N'):(v<0?'W':'E'));}
 function info(){const a=G?Math.round((Date.now()-G.fetched)/60000):null;
- $('st').textContent=(G?'Data fetched '+a+' min ago (model hour '+hlabel()+'). ':'No data yet. ')+'Used '+(used/1024).toFixed(0)+' KB this session. Updates about every 20 min or after moving '+Math.round(S.R*0.4)+' km. Open-Meteo model ~10-25 km: indicative, reference only - use your flight computer to navigate.'+(G&&hidx()+0>=G.H.length-1&&a>90?' FORECAST HOURS PAST: refresh when you have signal.':'');}
+ $('st').textContent=(G?'Data fetched '+a+' min ago (model hour '+hlabel()+'). ':'No data yet. ')+'Used '+(used/1024).toFixed(0)+' KB this session. Updates about every 20 min or after moving '+Math.round(DR()*0.4)+' km. Open-Meteo model ~10-25 km: indicative, reference only - use your flight computer to navigate.'+(G&&hidx()+0>=G.H.length-1&&a>90?' FORECAST HOURS PAST: refresh when you have signal.':'');}
 
 /* ---------- GPS ---------- */
 function onPos(p){const c=p.coords,mv=c.speed!=null&&c.speed>1.5&&c.heading!=null&&isFinite(c.heading);if(mv)lastHdg=c.heading;
@@ -181,7 +182,7 @@ function gpsToggle(){if(WATCH!==null){navigator.geolocation.clearWatch(WATCH);WA
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){if(WATCH!==null)wake();tick(true);}});
 
 /* ---------- refresh logic (keeps mobile data use low) ---------- */
-function tick(force){if(document.hidden)return;const c=centre();if(!c)return;const age=G?Date.now()-G.fetched:1e12,far=G?dist(c,G.c)>S.R*0.4:true,rad=G&&G.R!==S.R;
+function tick(force){if(document.hidden)return;const c=centre();if(!c)return;const age=G?Date.now()-G.fetched:1e12,far=G?dist(c,G.c)>DR()*0.4:true,rad=G&&G.R!==DR();
  if((force||age>20*60e3||far||rad||!G)&&Date.now()-lastTry>(G?120e3:15e3))getData();else info();}
 setInterval(()=>tick(false),30000);
 addEventListener('resize',()=>{clearTimeout(window._rt);window._rt=setTimeout(()=>{if(G)drawBase();},300);});
