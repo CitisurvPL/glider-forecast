@@ -18,6 +18,7 @@ If this repository is published with GitHub Pages, the pages are at:
 - Maps: thermal top, cloudbase, thermal strength (with stipple for the buoyancy/shear ratio), winds, CAPE.
 - Switch between height above ground (AGL) and above sea level (ASL), set the colour range and banding, and add roads, towns, rivers and lakes.
 - Choose the margins around the task, or centre on your GPS position.
+- Animation: **Play** steps through the hours of the chosen day, or through every day (**Play: all days**). It pauses briefly at the end of each loop. Choose slow, medium or fast. Space plays or pauses, and the left and right arrow keys step one hour. While it plays, auto-stretch is switched off so the colours stay fixed, and it comes back on when you pause.
 - Works on a phone, and keeps the last forecast so it still opens offline.
 
 ## In-flight page
