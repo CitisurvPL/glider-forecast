@@ -9,6 +9,7 @@ body{font:14px system-ui,sans-serif;margin:0;background:#161616;color:#eee}
 button,select,input[type=number]{font:inherit;padding:5px 10px;border:1px solid #555;background:#333;color:#eee;border-radius:4px;cursor:pointer}
 input[type=number]{width:62px;cursor:text;padding:4px 6px}
 button.on{background:#2f7de1;border-color:#2f7de1;color:#fff}
+#bre{background:#e8590c;border-color:#ff8a3d;color:#fff;font-weight:700}#bre:hover{background:#ff6a1a}
 button:hover{border-color:#999}
 .sep{width:1px;height:24px;background:#555;margin:0 4px}
 label{color:#bbb;font-size:12px}
@@ -16,6 +17,7 @@ label{color:#bbb;font-size:12px}
 #c{display:block;margin:8px auto;max-width:100%;height:auto;background:#fff}
 #st{padding:4px 12px;color:#9cf;min-height:22px}
 #err{padding:4px 12px;color:#ff8a80}
+button:disabled{opacity:.4;cursor:not-allowed}
 #sum{display:none;margin:6px auto 14px;padding:8px 12px;max-width:1100px;overflow-x:auto;color:#ddd}#sum h3{margin:4px 0 6px;font-size:15px;color:#fff}#sum h3 small{color:#999;font-weight:400}#sum table{border-collapse:collapse;width:100%}#sum th,#sum td{border:1px solid #3a3a3a;padding:5px 8px;text-align:left;white-space:nowrap}#sum td{color:#111;background:#e8e8e8}#sum th{background:#2b2b2b;font-size:12px;color:#ccc}#sum tr[data-d]{cursor:pointer}#sum tr.cur td:first-child{outline:2px solid #2f7de1;outline-offset:-2px}#sum td small{color:#333}
 #gps{padding:3px 12px;color:#9f9;font:13px monospace;min-height:0}
 #drop{position:fixed;inset:0;background:rgba(47,125,225,.85);color:#fff;display:none;align-items:center;justify-content:center;font-size:28px;z-index:10;text-align:center}
@@ -251,7 +253,7 @@ async function load(){stopAnim();
      const u='https://api.open-meteo.com/v1/forecast?latitude='+ch.map(q=>q[0]).join(',')+'&longitude='+ch.map(q=>q[1]).join(',')+'&hourly='+v+(m.p?'&models='+m.p:'')+'&wind_speed_unit=kn&timezone=auto&forecast_days='+FD;
      let j,tries=0;
      for(;;){const r=await fetch(u);j=await r.json();if(my!==gen)return;if(!j.error)break;if(++tries>3)throw new Error(j.reason||'Forecast service error');await new Promise(r=>setTimeout(r,3000));}
-     (Array.isArray(j)?j:[j]).forEach(o=>{RM[m.k].push(o.hourly);EM[m.k].push(o.elevation||0);if(o.timezone_abbreviation)TZ=o.timezone_abbreviation;});
+     (Array.isArray(j)?j:[j]).forEach(o=>{RM[m.k].push(o.hourly);EM[m.k].push(o.elevation||0);if(o.timezone_abbreviation)TZ=o.timezone_abbreviation;if(o.utc_offset_seconds!=null)G.off=o.utc_offset_seconds;});
      st.textContent='Loading '+m.n+'... '+Math.min(i+40,pts.length)+'/'+pts.length+' grid points';}
     est+=pts.length*Math.max(1,nvars(m)/10)*Math.max(1,FD/14);
    }catch(e){if(my!==gen)return;if(m.k==='bm')throw e;failed.push(m.n);delete RM[m.k];}}
@@ -325,7 +327,7 @@ function ui(){
  {const x=btn(b,AN.spd>=1200?'Speed: slow':AN.spd>=600?'Speed: medium':'Speed: fast',()=>{AN.spd=AN.spd>=1200?700:AN.spd>=600?300:1400;svAn();ui();});}
  sep(b);[['roads','Roads'],['towns','Towns'],['rivers','Rivers/lakes'],['wps','Waypoints']].forEach(([k,t])=>{const x=btn(b,t,()=>{SHOW[k]=!SHOW[k];ui();draw();});if(SHOW[k])x.classList.add('on');});
  sep(b);{const x=btn(b,'Radar: '+(RV.on?'on':'off'),radarToggle);if(RV.on)x.classList.add('on');x.title='Latest observed rain radar (RainViewer), drawn over the map. It shows what is falling now, not the forecast hour.';}
- if(RV.on){const y=btn(b,RV.loop?'Stop radar loop':'Radar loop (2 h)',rvLoop);if(RV.loop)y.classList.add('on');}
+ if(RV.on){const y=btn(b,RV.loop?'Stop radar loop':'Radar loop (2 h)',rvLoop);if(RV.loop)y.classList.add('on');if(!rvAllowed()&&!RV.loop){y.disabled=true;y.title='Radar is observed data, so it is only shown for now and the next hour.';}}
  sep(b);{const x=btn(b,'Wind style: '+(WSTYLE==='barbs'?'barbs':WSTYLE==='numbers'?'numbers':'arrows'),()=>{WSTYLE=WSTYLE==='arrows'?'barbs':WSTYLE==='barbs'?'numbers':'arrows';try{localStorage.setItem('gfWs',WSTYLE);}catch(e){}ui();draw();});x.classList.add('on');x.title='How wind is drawn: arrows, feather barbs (half 5 kt, full 10, flag 50) or numbers (from-direction/speed in kt).';}
  {const x=btn(b,'Wind on other maps: '+(BARB==='w10'?'10 m':BARB==='w850'?'5000 ft':'off'),()=>{BARB=BARB==='off'?'w10':BARB==='w10'?'w850':'off';try{localStorage.setItem('gfBarb',BARB);}catch(e){}ui();draw();});if(BARB!=='off')x.classList.add('on');x.title='Overlay wind on the thermal, cloudbase and other maps, in the style chosen at left.';}
  sep(b);{const x=btn(b,'Stipple overlay',()=>{stip=!stip;ui();draw();});if(stip)x.classList.add('on');}
@@ -514,13 +516,15 @@ function rvImg(fr,x,y,z){const k=fr.path+'/'+z+'/'+x+'/'+y;let im=RV.img[k];
  im.onload=()=>{RV.pending--;rvRedraw();};im.onerror=()=>{RV.pending--;im._bad=true;RV.err='Some radar tiles could not be loaded.';};
  im.src=RV.j.host+fr.path+'/256/'+z+'/'+x+'/'+y+'/2/1_1.png';RV.img[k]=im;return null;}
 function rvDraw(c,X,Y,Bd,ML,MT,MW,MH){if(!RV.on)return '';
+ if(!rvAllowed()){if(RV.loop){clearInterval(RV.loop);RV.loop=null;RV.fi=null;}return 'Radar hidden: this map is more than 1 hour ahead.';}
  if(!RV.j||Date.now()-RV.t>10*60e3){if(!RV.starting){RV.starting=true;rvIndex().then(()=>{RV.starting=false;RV.cnt=(RV.cnt||0)+0.4;rvRedraw();}).catch(e=>{RV.starting=false;RV.err='Radar unavailable ('+(e.message||e)+').';rvRedraw();});}if(!RV.j)return RV.err||'Radar loading...';}
  const fr=rvFrame(),z=7;c.save();c.beginPath();c.rect(ML,MT,MW,MH);c.clip();c.globalAlpha=.82;c.imageSmoothingEnabled=true;
  rvTiles(Bd.w,Bd.e,Bd.s,Bd.n,z).forEach(([x,y,zz])=>{const im=rvImg(fr,x,y,zz);if(!im)return;const b=rvBox(x,y,zz),x0=X(b.w),x1=X(b.e),y0=Y(b.n),y1=Y(b.s);c.drawImage(im,x0,y0,x1-x0,y1-y0);});
  c.restore();return 'Radar (RainViewer): '+new Date(fr.time*1000).toLocaleTimeString('en-AU',{hour:'2-digit',minute:'2-digit',hour12:false})+' observed, not the forecast hour.'+(RV.err?' '+RV.err:'');}
+function rvAllowed(){const off=G&&G.off!=null?G.off*1000:-new Date().getTimezoneOffset()*60000;return Date.parse(day+'T'+String(hour).padStart(2,'0')+':00:00Z')<=Date.now()+off+3600e3;}
 function rvRedraw(){clearTimeout(RV.rt);RV.rt=setTimeout(()=>{if(G)draw();},150);}
 function radarToggle(){RV.on=!RV.on;try{localStorage.setItem('gfRadar',RV.on?'1':'0');}catch(e){}if(!RV.on&&RV.loop){clearInterval(RV.loop);RV.loop=null;RV.fi=null;}ui();draw();}
-function rvLoop(){if(RV.loop){clearInterval(RV.loop);RV.loop=null;RV.fi=null;ui();draw();return;}if(!RV.j||!G||!VIEWB)return;
+function rvLoop(){if(!RV.loop&&!rvAllowed())return;if(RV.loop){clearInterval(RV.loop);RV.loop=null;RV.fi=null;ui();draw();return;}if(!RV.j||!G||!VIEWB)return;
  const n=RV.j.radar.past.length,tl=rvTiles(VIEWB.w,VIEWB.e,VIEWB.s,VIEWB.n,7);st.textContent='Loading radar frames...';
  RV.j.radar.past.forEach(fr=>tl.forEach(([x,y,z])=>rvImg(fr,x,y,z)));
  const wait=setInterval(()=>{if(RV.pending>0)return;clearInterval(wait);st.textContent='Radar loop: past 2 hours, about 10 minutes per frame.';let i=0;RV.fi=0;ui();draw();

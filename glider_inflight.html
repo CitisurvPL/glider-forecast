@@ -95,10 +95,12 @@ function rvImg(fr,x,y,z){const k=fr.path+'/'+z+'/'+x+'/'+y;let im=RV.img[k];
  im.onload=()=>{RV.pending--;rvRedraw();};im.onerror=()=>{RV.pending--;im._bad=true;RV.err='Some radar tiles could not be loaded.';};
  im.src=RV.j.host+fr.path+'/256/'+z+'/'+x+'/'+y+'/2/1_1.png';RV.img[k]=im;return null;}
 function rvDraw(c,X,Y,Bd,ML,MT,MW,MH){if(!RV.on)return '';
+ if(!rvAllowed())return 'Radar hidden for +2h.';
  if(!RV.j||Date.now()-RV.t>10*60e3){if(!RV.starting){RV.starting=true;rvIndex().then(()=>{RV.starting=false;RV.cnt=(RV.cnt||0)+0.4;rvRedraw();}).catch(e=>{RV.starting=false;RV.err='Radar unavailable ('+(e.message||e)+').';rvRedraw();});}if(!RV.j)return RV.err||'Radar loading...';}
  const fr=rvFrame(),z=7;c.save();c.beginPath();c.rect(ML,MT,MW,MH);c.clip();c.globalAlpha=.82;c.imageSmoothingEnabled=true;
  rvTiles(Bd.w,Bd.e,Bd.s,Bd.n,z).forEach(([x,y,zz])=>{const im=rvImg(fr,x,y,zz);if(!im)return;const b=rvBox(x,y,zz),x0=X(b.w),x1=X(b.e),y0=Y(b.n),y1=Y(b.s);c.drawImage(im,x0,y0,x1-x0,y1-y0);});
  c.restore();return 'Radar (RainViewer): '+new Date(fr.time*1000).toLocaleTimeString('en-AU',{hour:'2-digit',minute:'2-digit',hour12:false})+' observed, not the forecast hour.'+(RV.err?' '+RV.err:'');}
+function rvAllowed(){return S.hi<=1;}
 function rvRedraw(){clearTimeout(RV.rt);RV.rt=setTimeout(()=>{if(G)drawBase();info();},200);}
 
 /* ---------- map ---------- */
