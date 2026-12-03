@@ -18,6 +18,8 @@ If this repository is published with GitHub Pages, the pages are at:
 - Maps: thermal top, cloudbase, thermal strength (with stipple for the buoyancy/shear ratio), winds, CAPE.
 - Switch between height above ground (AGL) and above sea level (ASL), set the colour range and banding, and add roads, towns, rivers and lakes.
 - Choose the margins around the task, or centre on your GPS position.
+- Rain and storms: **Rain** (mm in the hour up to the time shown), **Rain chance** (model probability) and the existing **CAPE** map for storm and overdevelopment risk. The day summary adds the total forecast rain from 0900 to 1800 and the highest rain chance for each day. These are forecasts, not live radar, so they cannot show what is falling right now.
+- Radar: a **Radar** button overlays the latest observed rain radar from [RainViewer](https://www.rainviewer.com/) on the map (off by default). **Radar loop** plays the past two hours. Radar shows what is falling now, not the forecast hour you have selected. Radar tiles are small pictures loaded from RainViewer, and coverage and detail are limited. Check RainViewer's terms if you share this page, and keep their attribution.
 - Wind display: **Wind style** cycles arrows, feather barbs (staff into the wind, half feather 5 kt, full 10 kt, flag 50 kt) and numbers (direction the wind comes from / speed in kt, for example 330/12). **Wind on other maps** overlays 10 m or 5000 ft wind in that style on the thermal, cloudbase and other maps.
 - Compare models: loads Open-Meteo best match (ECMWF 9 km over most of Australia), ICON and GFS. Shows their mean, each model on its own, and two spread maps (thermal top, thermal strength) where high values mean the models disagree. It uses about three times the data of a normal load, and the status line estimates how much of Open-Meteo's free daily allowance a load used.
 - Day summary: a table with one row per forecast day at the task centre (or your position in Centre mode): peak thermal top, peak thermal strength and its hour, cloudbase and 5000 ft wind at 14:00, peak CAPE, and (with Compare models on) how well the models agree. Click a row to show that day.
@@ -27,7 +29,7 @@ If this repository is published with GitHub Pages, the pages are at:
 ## In-flight page
 
 - Opens on your GPS position and shows a small map (20, 40, 60 or 100 km half-width) with a glider symbol.
-- Tabs for Now, +1h and +2h. A **Barbs** button shows 10 m or 5000 ft wind barbs on any map. Values at your position: thermal top, cloudbase, thermal strength, shear, winds and CAPE.
+- Tabs for Now, +1h and +2h. A **Radar** button (always off when the page opens) overlays the latest observed radar, which adds roughly 8 KB per map tile, a few tiles at most, and refreshes at most every 10 minutes while it is on. A **Barbs** button shows 10 m or 5000 ft wind barbs on any map. Values at your position: thermal top, cloudbase, thermal strength, shear, winds and CAPE.
 - One data request of about 17 KB, refreshed only when the data is over 20 minutes old or you have moved a long way. Shows how much data it has used.
 - Keeps the last data and shows it when you have no signal.
 - Shows the task you last loaded on the planning page, if both pages are hosted on the same site.

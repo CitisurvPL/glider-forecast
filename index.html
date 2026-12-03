@@ -60,6 +60,8 @@ const RAMP={
  ws:[[0,[240,240,240]],[8,[150,210,240]],[15,[80,170,90]],[22,[240,210,60]],[30,[230,90,40]],[40,[160,30,120]]],
  bsr:[[0,[150,30,40]],[3,[230,120,50]],[6,[240,220,90]],[10,[140,200,100]],[16,[40,140,70]]],
  wst:[[0,[250,250,250]],[2,[214,232,246]],[4,[176,218,196]],[6,[242,228,128]],[8,[240,152,64]],[10,[205,55,55]]],
+ rain:[[0,[255,255,255]],[0.1,[200,225,245]],[0.5,[110,170,230]],[1,[60,200,120]],[2,[240,230,70]],[5,[240,130,40]],[10,[200,40,40]]],
+ rainp:[[0,[255,255,255]],[20,[200,225,245]],[50,[110,170,230]],[80,[60,100,200]],[100,[40,40,140]]],
  sp:[[0,[255,255,255]],[500,[190,225,190]],[1000,[240,230,90]],[2000,[240,140,40]],[3500,[200,40,40]]],
  spw:[[0,[255,255,255]],[1,[190,225,190]],[2,[240,230,90]],[3,[240,140,40]],[5,[200,40,40]]],
  cape:[[0,[240,240,240]],[100,[200,230,200]],[500,[240,230,90]],[1000,[240,150,40]],[2000,[200,40,40]]]};
@@ -72,6 +74,8 @@ const PRODS={
  bsr:{label:'Buoyancy/shear ratio (approx.) - low = shear-broken thermals',short:'B/S ratio',ramp:'bsr',unit:'B/S'},
  spT:{label:'Model spread: thermal top (ft) - high = models disagree',short:'Top spread',ramp:'sp',unit:'ft',cmp:true},
  spW:{label:'Model spread: thermal strength W* (kt) - high = models disagree',short:'W* spread',ramp:'spw',unit:'kt',cmp:true},
+ rain:{label:'Rain (mm in the hour up to the time shown)',short:'Rain',ramp:'rain',unit:'mm'},
+ rainp:{label:'Rain chance in the hour (%) - model probability',short:'Rain chance',ramp:'rainp',unit:'%'},
  cape:{label:'CAPE - storm / overdevelopment risk (J/kg)',short:'CAPE',ramp:'cape',unit:'J/kg'}};
 const EXAMPLE={name:'Narromine AAT (example)',legs:true,pts:[
  {n:'Narromine AF',lat:-32.2158333,lon:148.22445,r:0},{n:'Armatree',lat:-31.45,lon:148.4813833,r:35},
@@ -177,10 +181,10 @@ function makeGrid(B){let step=0.15;
 
 /* ---------- data ---------- */
 const LV_B=[925,850,700,600],LV_X=[925,900,850,800,700,600];
-const VBASE='temperature_2m,dew_point_2m,wind_speed_10m,wind_direction_10m,wind_speed_850hPa,wind_direction_850hPa,cape,sensible_heat_flux,boundary_layer_height';
+const VBASE='temperature_2m,dew_point_2m,wind_speed_10m,wind_direction_10m,wind_speed_850hPa,wind_direction_850hPa,cape,sensible_heat_flux,boundary_layer_height,precipitation,precipitation_probability';
 const MODELS=[{k:'bm',n:'Best match',p:'',lv:LV_B},{k:'icon',n:'ICON',p:'icon_global',lv:LV_X},{k:'gfs',n:'GFS',p:'gfs_global',lv:LV_X}];
 function mvars(m){return VBASE+','+m.lv.map(q=>'temperature_'+q+'hPa').join(',')+','+m.lv.map(q=>'geopotential_height_'+q+'hPa').join(',');}
-function nvars(m){return 9+2*m.lv.length;}
+function nvars(m){return 11+2*m.lv.length;}
 function cmpOK(){return CMP&&Object.keys(FM).length>1;}
 /* Thermal top (m AGL) from the temperature profile: a parcel 0.5 K warmer than the 2 m air is lifted on a dry adiabat
    (9.8 K/km) until it is no longer warmer than the model's air at that height. NaN if the model gives no pressure levels. */
@@ -191,7 +195,7 @@ function ptop(h,k,z0,lv){const T0=h.temperature_2m[k];if(T0==null)return NaN;con
  for(let i=1;i<L.length;i++){const f=Ts-9.8*(L[i][0]-z0)/1000-L[i][1];if(f<=0){const u=pf/(pf-f);return Math.max(0,pz+(L[i][0]-pz)*u-z0);}pz=L[i][0];pf=f;}
  return L[L.length-1][0]-z0;}
 function calc(RAWm,ELm,lv){
- const t=RAWm[0].time,out={},DT=[...new Set(t.map(x=>x.slice(0,10)))],NA=['bsr','wst','top','topA','cb','cbA','w10','d10','w850','d850','cape'];
+ const t=RAWm[0].time,out={},DT=[...new Set(t.map(x=>x.slice(0,10)))],NA=['bsr','wst','top','topA','cb','cbA','w10','d10','w850','d850','cape','rain','rainp'];
  for(const d of DT){out[d]={};
   const CV=RAWm.map(r=>{let s=0;for(const hh of [10,11,12,13,14,15,16]){const kk=t.indexOf(d+'T'+String(hh).padStart(2,'0')+':00');if(kk>=0&&r.sensible_heat_flux&&r.sensible_heat_flux[kk]!=null)s+=r.sensible_heat_flux[kk];}return s>0?1:-1;}); // models differ in sign convention for heat flux; daytime flux is upward
   for(const h of HOURS){
@@ -203,7 +207,7 @@ function calc(RAWm,ELm,lv){
     if(!isFinite(zi)){NA.forEach(n=>o[n].push(NaN));return;}
     ok++;const top=zi*FT,cb=125*Math.max(0,T2-Td)*FT;
     o.top.push(top);o.topA.push(top+z0*FT);o.cb.push(cb);o.cbA.push(cb+z0*FT);o.w10.push(s10);o.d10.push(a10);
-    const s85=r.wind_speed_850hPa[k],a85=r.wind_direction_850hPa[k];o.w850.push(s85==null?NaN:s85);o.d850.push(a85==null?NaN:a85);o.cape.push(r.cape&&r.cape[k]!=null?r.cape[k]:0);
+    const s85=r.wind_speed_850hPa[k],a85=r.wind_direction_850hPa[k];o.w850.push(s85==null?NaN:s85);o.d850.push(a85==null?NaN:a85);o.cape.push(r.cape&&r.cape[k]!=null?r.cape[k]:0);o.rain.push(r.precipitation&&r.precipitation[k]!=null?r.precipitation[k]:0);o.rainp.push(r.precipitation_probability&&r.precipitation_probability[k]!=null?r.precipitation_probability[k]:0);
     const fl=r.sensible_heat_flux&&r.sensible_heat_flux[k]!=null?CV[pi]*r.sensible_heat_flux[k]:0,T=T2+273.15,B0=fl>0&&zi>50?9.81/T*fl/(1.15*1005):0;
     o.wst.push(B0>0?Math.cbrt(B0*zi)*1.944:0);
     if(s85==null||a85==null){o.bsr.push(NaN);return;}
@@ -216,10 +220,10 @@ function avg(a){let s=0,n=0;a.forEach(x=>{if(isFinite(x)){s+=x;n++;}});return n?
 function vmean(sp,dr){let u=0,v=0,n=0;sp.forEach((s,i)=>{if(isFinite(s)&&isFinite(dr[i])){u+=-s*Math.sin(dr[i]*Math.PI/180);v+=-s*Math.cos(dr[i]*Math.PI/180);n++;}});if(!n)return [0,0];u/=n;v/=n;return [Math.hypot(u,v),(Math.atan2(-u,-v)*180/Math.PI+360)%360];}
 function meanSet(list){const M2={},dates=new Set();list.forEach(m=>Object.keys(m).forEach(d=>dates.add(d)));
  for(const d of [...dates].sort()){M2[d]={};for(const h of HOURS){const os=list.map(m=>m[d]&&m[d][h]).filter(Boolean);if(!os.length)continue;
-  const n=os[0].top.length,o={bsr:[],wst:[],top:[],topA:[],cb:[],cbA:[],w10:[],d10:[],w850:[],d850:[],cape:[],spT:[],spW:[],nm:[]};
+  const n=os[0].top.length,o={bsr:[],wst:[],top:[],topA:[],cb:[],cbA:[],w10:[],d10:[],w850:[],d850:[],cape:[],rain:[],rainp:[],spT:[],spW:[],nm:[]};
   for(let i=0;i<n;i++){const vs=os.filter(q=>isFinite(q.top[i]));
-   if(!vs.length){['bsr','wst','top','topA','cb','cbA','w10','d10','w850','d850','cape','spT','spW','nm'].forEach(k=>o[k].push(0));continue;}
-   const g=k=>avg(vs.map(q=>q[k][i]));o.top.push(g('top'));o.topA.push(g('topA'));o.cb.push(g('cb'));o.cbA.push(g('cbA'));o.cape.push(g('cape')||0);o.wst.push(g('wst')||0);o.bsr.push(isFinite(g('bsr'))?g('bsr'):50);
+   if(!vs.length){['bsr','wst','top','topA','cb','cbA','w10','d10','w850','d850','cape','rain','rainp','spT','spW','nm'].forEach(k=>o[k].push(0));continue;}
+   const g=k=>avg(vs.map(q=>q[k][i]));o.top.push(g('top'));o.topA.push(g('topA'));o.cb.push(g('cb'));o.cbA.push(g('cbA'));o.cape.push(g('cape')||0);o.rain.push(g('rain')||0);o.rainp.push(g('rainp')||0);o.wst.push(g('wst')||0);o.bsr.push(isFinite(g('bsr'))?g('bsr'):50);
    const w1=vmean(vs.map(q=>q.w10[i]),vs.map(q=>q.d10[i])),w8=vmean(vs.map(q=>q.w850[i]),vs.map(q=>q.d850[i]));o.w10.push(w1[0]);o.d10.push(w1[1]);o.w850.push(w8[0]);o.d850.push(w8[1]);
    const tp=vs.map(q=>q.top[i]),ww=vs.map(q=>q.wst[i]);o.nm.push(vs.length);o.spT.push(vs.length>1?Math.max(...tp)-Math.min(...tp):0);o.spW.push(vs.length>1?Math.max(...ww)-Math.min(...ww):0);}
   M2[d][h]=o;}}
@@ -265,7 +269,7 @@ function renderSum(){const el=$('sum');if(!el)return;if(!SUMON||!G||!DATES.lengt
  const key=[DV,asl,day,CMP,Object.keys(FM).length,TASK.name].join('|');el.style.display='block';if(key===SUMKEY)return;SUMKEY=key;
  const P=sumPoint(),sp=cmpOK(),tk=asl?'topA':'top',ck=asl?'cbA':'cb',rows=[];
  for(const d of DATES){const hs=HOURS.filter(h=>F[d]&&F[d][h]);if(!hs.length)continue;
-  let pt=0,pw=0,pwh=0,pc=0;hs.forEach(h=>{const o=F[d][h],a=sample(o[tk],P.lat,P.lon),w=sample(o.wst,P.lat,P.lon),c=sample(o.cape,P.lat,P.lon);if(a>pt)pt=a;if(w>pw){pw=w;pwh=h;}if(c>pc)pc=c;});
+  let pt=0,pw=0,pwh=0,pc=0,rs=0,rp=0;hs.forEach(h=>{const o=F[d][h],a=sample(o[tk],P.lat,P.lon),w=sample(o.wst,P.lat,P.lon),c=sample(o.cape,P.lat,P.lon);rs+=sample(o.rain,P.lat,P.lon);rp=Math.max(rp,sample(o.rainp,P.lat,P.lon));if(a>pt)pt=a;if(w>pw){pw=w;pwh=h;}if(c>pc)pc=c;});
   const hm=hs.includes(14)?14:hs[Math.floor(hs.length/2)],o=F[d][hm],cb=sample(o[ck],P.lat,P.lon),topm=sample(o.top,P.lat,P.lon),cbg=sample(o.cb,P.lat,P.lon),blue=topm<cbg;
   const U=o.w850.map((s,i)=>-s*Math.sin(o.d850[i]*Math.PI/180)),V=o.w850.map((s,i)=>-s*Math.cos(o.d850[i]*Math.PI/180)),u=sample(U,P.lat,P.lon),v=sample(V,P.lat,P.lon),ws=Math.hypot(u,v),wd=(Math.atan2(-u,-v)*180/Math.PI+360)%360;
   const spr=sp?sample(o.spT,P.lat,P.lon):0,n=lead(d),rd=x=>Math.round(x/100)*100;
@@ -274,10 +278,10 @@ function renderSum(){const el=$('sum');if(!el)return;if(!SUMON||!G||!DATES.lengt
    '<td style="background:'+tint('wst',pw)+'">'+pw.toFixed(1)+' <small>'+String(pwh).padStart(2,'0')+'00</small></td>'+
    '<td>'+(blue?'blue / dry':rd(cb).toLocaleString())+'</td>'+
    '<td>'+String(Math.round(wd)).padStart(3,'0')+'&deg;/'+Math.round(ws)+'</td>'+
-   '<td style="background:'+tint('cape',pc)+'">'+Math.round(pc)+'</td>'+
+   '<td style="background:'+tint('cape',pc)+'">'+Math.round(pc)+'</td>'+'<td style="background:'+tint('rain',rs/3)+'">'+rs.toFixed(1)+'</td>'+'<td style="background:'+tint('rainp',rp)+'">'+Math.round(rp)+'%</td>'+
    (sp?'<td style="background:'+tint('sp',spr)+'">'+(spr<500?'good':spr<1000?'fair':'poor')+' <small>('+rd(spr)+' ft apart)</small></td>':'')+'</tr>');}
- el.innerHTML='<h3>Day summary at '+P.t+' <small>(click a row to show that day; top is ft '+(asl?'ASL':'AGL')+', cloudbase at 14:00)</small></h3><table><tr><th>Day</th><th>Peak top (ft '+(asl?'ASL':'AGL')+')</th><th>Peak W* (kt) / hour</th><th>Cloudbase 14:00 (ft '+(asl?'ASL':'AGL')+')</th><th>5000 ft wind (&deg;/kt)</th><th>Peak CAPE</th>'+(sp?'<th>Model agreement (top, 14:00)</th>':'')+'</tr>'+rows.join('')+'</table>'+
-  '<div class="hint">Values are sampled at one point and are model estimates. Confidence falls after about 7 days (faded rows). '+(sp?'Agreement compares best match, ICON and GFS thermal tops: good = within 500 ft.':'Turn on Compare models to see how much the models agree.')+'</div>';
+ el.innerHTML='<h3>Day summary at '+P.t+' <small>(click a row to show that day; top is ft '+(asl?'ASL':'AGL')+', cloudbase at 14:00)</small></h3><table><tr><th>Day</th><th>Peak top (ft '+(asl?'ASL':'AGL')+')</th><th>Peak W* (kt) / hour</th><th>Cloudbase 14:00 (ft '+(asl?'ASL':'AGL')+')</th><th>5000 ft wind (&deg;/kt)</th><th>Peak CAPE</th><th>Rain 0900-1800 (mm)</th><th>Max rain chance</th>'+(sp?'<th>Model agreement (top, 14:00)</th>':'')+'</tr>'+rows.join('')+'</table>'+
+  '<div class="hint">Values are sampled at one point and are model estimates. Rain is the total of the hourly forecast between 0900 and 1800 at that point; model rain is patchy, so treat it as a guide. Confidence falls after about 7 days (faded rows). '+(sp?'Agreement compares best match, ICON and GFS thermal tops: good = within 500 ft.':'Turn on Compare models to see how much the models agree.')+'</div>';
  el.querySelectorAll('tr[data-d]').forEach(tr=>tr.onclick=()=>{day=tr.dataset.d;ui();draw();});}
 
 /* ---------- animation ---------- */
@@ -313,6 +317,8 @@ function ui(){
  {const x=btn(b,AN.mode==='all'?'Play: all days':'Play: this day',()=>{AN.mode=AN.mode==='all'?'day':'all';svAn();ui();});}
  {const x=btn(b,AN.spd>=1200?'Speed: slow':AN.spd>=600?'Speed: medium':'Speed: fast',()=>{AN.spd=AN.spd>=1200?700:AN.spd>=600?300:1400;svAn();ui();});}
  sep(b);[['roads','Roads'],['towns','Towns'],['rivers','Rivers/lakes'],['wps','Waypoints']].forEach(([k,t])=>{const x=btn(b,t,()=>{SHOW[k]=!SHOW[k];ui();draw();});if(SHOW[k])x.classList.add('on');});
+ sep(b);{const x=btn(b,'Radar: '+(RV.on?'on':'off'),radarToggle);if(RV.on)x.classList.add('on');x.title='Latest observed rain radar (RainViewer), drawn over the map. It shows what is falling now, not the forecast hour.';}
+ if(RV.on){const y=btn(b,RV.loop?'Stop radar loop':'Radar loop (2 h)',rvLoop);if(RV.loop)y.classList.add('on');}
  sep(b);{const x=btn(b,'Wind style: '+(WSTYLE==='barbs'?'barbs':WSTYLE==='numbers'?'numbers':'arrows'),()=>{WSTYLE=WSTYLE==='arrows'?'barbs':WSTYLE==='barbs'?'numbers':'arrows';try{localStorage.setItem('gfWs',WSTYLE);}catch(e){}ui();draw();});x.classList.add('on');x.title='How wind is drawn: arrows, feather barbs (half 5 kt, full 10, flag 50) or numbers (from-direction/speed in kt).';}
  {const x=btn(b,'Wind on other maps: '+(BARB==='w10'?'10 m':BARB==='w850'?'5000 ft':'off'),()=>{BARB=BARB==='off'?'w10':BARB==='w10'?'w850':'off';try{localStorage.setItem('gfBarb',BARB);}catch(e){}ui();draw();});if(BARB!=='off')x.classList.add('on');x.title='Overlay wind on the thermal, cloudbase and other maps, in the style chosen at left.';}
  sep(b);{const x=btn(b,'Stipple overlay',()=>{stip=!stip;ui();draw();});if(stip)x.classList.add('on');}
@@ -394,6 +400,7 @@ function draw(){
    const o=(py*MW+px)*4;img.data[o]=c[0];img.data[o+1]=c[1];img.data[o+2]=c[2];img.data[o+3]=255;}}
  {const oc=document.createElement('canvas');oc.width=MW;oc.height=MH;oc.getContext('2d').putImageData(img,0,0);ctx.drawImage(oc,ML,MT);}
  if(P.stip||stip)stipple(d,B,ML,MT,MW,MH);
+ VIEWB=B;const RADNOTE=rvDraw(ctx,X,Y,B,ML,MT,MW,MH);
  // graticule
  const gs=(B.e-B.w)>3||(B.n-B.s)>3?1:0.5;
  ctx.strokeStyle='rgba(0,0,0,.25)';ctx.fillStyle='#000';ctx.font=MOB?'10px sans-serif':'12px sans-serif';ctx.lineWidth=1;
@@ -464,7 +471,7 @@ function draw(){
  ctx.font='bold 20px sans-serif';ctx.fillStyle='#000';ctx.fillText(TASK.name+' - '+PL,ML,30);
  ctx.font='16px sans-serif';ctx.fillText(dl(day)+'  '+String(hour).padStart(2,'0')+':00 local ('+TZ+')',ML,54);
  if(lead(day)>3){ctx.fillStyle=lead(day)>7?'#c00':'#a60';ctx.font='bold 13px sans-serif';ctx.fillText('Forecast +'+lead(day)+' days'+conf(lead(day)),ML+330,54);}
- ctx.font='11px sans-serif';ctx.fillStyle='#444';ctx.fillText('Open-Meteo model (~10-25 km resolution). Indicative only - not a substitute for the official briefing.',ML,MT+MH+42);
+ ctx.font='11px sans-serif';ctx.fillStyle='#444';ctx.fillText('Open-Meteo model (~10-25 km resolution). Indicative only - not a substitute for the official briefing.'+(RADNOTE?'  '+RADNOTE:''),ML,MT+MH+42);
  }else{
   // phone layout: header, horizontal legend underneath, short disclaimer
   let y=16;ctx.fillStyle='#000';ctx.font='bold 14px sans-serif';HL.forEach(l=>{ctx.fillText(l,8,y);y+=17;});
@@ -480,13 +487,38 @@ function draw(){
    [[1,'B/S 1'],[3,'3'],[6,'6'],[10,'10+']].forEach(([bv,t],i)=>{const x0=lx+i*44,dn=Math.max(0,Math.min(1,1-bv/10));ctx.strokeStyle='#000';ctx.strokeRect(x0,sy+6,36,36);
     ctx.fillStyle='rgba(0,0,0,.8)';ctx.beginPath();for(let a=0;a<6;a++)for(let b=0;b<6;b++){if(h1d(a,b+i*7)<dn*0.95){const r=0.7+dn*0.9;ctx.moveTo(x0+3+a*5.7+r,sy+9+b*5.7);ctx.arc(x0+3+a*5.7,sy+9+b*5.7,r,0,6.2832);}}ctx.fill();
     ctx.fillStyle='#000';ctx.fillText(t,x0+4,sy+54);});}
-  ctx.fillStyle='#444';wrap('Open-Meteo model (~10-25 km). Indicative only - not a substitute for the official briefing.','10px sans-serif',W0-16).forEach((l,i)=>ctx.fillText(l,8,CH-22+i*12));
+  ctx.fillStyle='#444';wrap('Open-Meteo model (~10-25 km). Indicative only - not a substitute for the official briefing.'+(RADNOTE?' '+RADNOTE:''),'10px sans-serif',W0-16).forEach((l,i)=>ctx.fillText(l,8,CH-22+i*12));
  }
  VIEW={ML,MT,MW,MH,B,dpr};BASEIMG=null;if(WATCH!==null){try{BASEIMG=ctx.getImageData(0,0,cv.width,cv.height);}catch(e){}}
  drawPos();
  syncRange();}
 
 function h1d(a,b){return Math.abs((Math.sin(a*127.1+b*311.7)*43758.5453)%1);}
+/* ---------- radar (RainViewer public tiles: latest observed frame, past ~2 h; max zoom 7) ---------- */
+const RV={on:(()=>{try{return localStorage.getItem('gfRadar')==='1';}catch(e){return false;}})(),j:null,t:0,img:{},pending:0,fi:null,loop:null,starting:false,rt:null,err:''};
+async function rvIndex(){const r=await fetch('https://api.rainviewer.com/public/weather-maps.json');const j=await r.json();if(!j.radar||!j.radar.past||!j.radar.past.length)throw new Error('no radar frames');RV.j=j;RV.t=Date.now();RV.err='';return j;}
+function rvFrame(){const p=RV.j.radar.past;return p[RV.fi==null?p.length-1:Math.min(RV.fi,p.length-1)];}
+function rvTiles(w,e,s,n,z){const N=Math.pow(2,z),tx=o=>Math.max(0,Math.min(N-1,Math.floor((o+180)/360*N))),ty=a=>Math.max(0,Math.min(N-1,Math.floor((1-Math.log(Math.tan(a*Math.PI/180)+1/Math.cos(a*Math.PI/180))/Math.PI)/2*N))),out=[];
+ for(let x=tx(w);x<=tx(e);x++)for(let y=ty(n);y<=ty(s);y++)out.push([x,y,z]);return out;}
+function rvBox(x,y,z){const N=Math.pow(2,z),la=yy=>Math.atan(Math.sinh(Math.PI*(1-2*yy/N)))*180/Math.PI;return {w:x/N*360-180,e:(x+1)/N*360-180,n:la(y),s:la(y+1)};}
+function rvImg(fr,x,y,z){const k=fr.path+'/'+z+'/'+x+'/'+y;let im=RV.img[k];
+ if(im)return im.complete&&im.naturalWidth&&!im._bad?im:null;
+ im=new Image();im.crossOrigin='anonymous';RV.pending++;RV.cnt=(RV.cnt||0)+1;
+ im.onload=()=>{RV.pending--;rvRedraw();};im.onerror=()=>{RV.pending--;im._bad=true;RV.err='Some radar tiles could not be loaded.';};
+ im.src=RV.j.host+fr.path+'/256/'+z+'/'+x+'/'+y+'/2/1_1.png';RV.img[k]=im;return null;}
+function rvDraw(c,X,Y,Bd,ML,MT,MW,MH){if(!RV.on)return '';
+ if(!RV.j||Date.now()-RV.t>10*60e3){if(!RV.starting){RV.starting=true;rvIndex().then(()=>{RV.starting=false;RV.cnt=(RV.cnt||0)+0.4;rvRedraw();}).catch(e=>{RV.starting=false;RV.err='Radar unavailable ('+(e.message||e)+').';rvRedraw();});}if(!RV.j)return RV.err||'Radar loading...';}
+ const fr=rvFrame(),z=7;c.save();c.beginPath();c.rect(ML,MT,MW,MH);c.clip();c.globalAlpha=.82;c.imageSmoothingEnabled=true;
+ rvTiles(Bd.w,Bd.e,Bd.s,Bd.n,z).forEach(([x,y,zz])=>{const im=rvImg(fr,x,y,zz);if(!im)return;const b=rvBox(x,y,zz),x0=X(b.w),x1=X(b.e),y0=Y(b.n),y1=Y(b.s);c.drawImage(im,x0,y0,x1-x0,y1-y0);});
+ c.restore();return 'Radar (RainViewer): '+new Date(fr.time*1000).toLocaleTimeString('en-AU',{hour:'2-digit',minute:'2-digit',hour12:false})+' observed, not the forecast hour.'+(RV.err?' '+RV.err:'');}
+function rvRedraw(){clearTimeout(RV.rt);RV.rt=setTimeout(()=>{if(G)draw();},150);}
+function radarToggle(){RV.on=!RV.on;try{localStorage.setItem('gfRadar',RV.on?'1':'0');}catch(e){}if(!RV.on&&RV.loop){clearInterval(RV.loop);RV.loop=null;RV.fi=null;}ui();draw();}
+function rvLoop(){if(RV.loop){clearInterval(RV.loop);RV.loop=null;RV.fi=null;ui();draw();return;}if(!RV.j||!G||!VIEWB)return;
+ const n=RV.j.radar.past.length,tl=rvTiles(VIEWB.w,VIEWB.e,VIEWB.s,VIEWB.n,7);st.textContent='Loading radar frames...';
+ RV.j.radar.past.forEach(fr=>tl.forEach(([x,y,z])=>rvImg(fr,x,y,z)));
+ const wait=setInterval(()=>{if(RV.pending>0)return;clearInterval(wait);st.textContent='Radar loop: past 2 hours, about 10 minutes per frame.';let i=0;RV.fi=0;ui();draw();
+  RV.loop=setInterval(()=>{i=(i+1)%(n+3);RV.fi=Math.min(i,n-1);draw();},550);ui();},200);}
+let VIEWB=null;
 function stipple(d,B,ML,MT,MW,MH){
  const cell=MOBG?4:5,h1=(a,b)=>Math.abs((Math.sin(a*127.1+b*311.7)*43758.5453)%1),h2=(a,b)=>Math.abs((Math.sin(a*269.5+b*183.3)*24634.6345)%1);
  ctx.fillStyle=prod==='wst'?'rgba(0,0,0,.8)':'rgba(0,0,0,.6)';ctx.beginPath();
