@@ -19,6 +19,8 @@ If this repository is published with GitHub Pages, the pages are at:
 - Switch between height above ground (AGL) and above sea level (ASL), set the colour range and banding, and add roads, towns, rivers and lakes.
 - Choose the margins around the task, or centre on your GPS position.
 - Wind barbs: a button cycles 10 m, 5000 ft and off. Barbs (staff into the wind, half feather 5 kt, full 10 kt, flag 50 kt) show on every map, and replace the arrows on the wind maps.
+- Compare models: loads Open-Meteo best match (ECMWF 9 km over most of Australia), ICON and GFS. Shows their mean, each model on its own, and two spread maps (thermal top, thermal strength) where high values mean the models disagree. It uses about three times the data of a normal load, and the status line estimates how much of Open-Meteo's free daily allowance a load used.
+- Day summary: a table with one row per forecast day at the task centre (or your position in Centre mode): peak thermal top, peak thermal strength and its hour, cloudbase and 5000 ft wind at 14:00, peak CAPE, and (with Compare models on) how well the models agree. Click a row to show that day.
 - Animation: **Play** steps through the hours of the chosen day, or through every day (**Play: all days**). It pauses briefly at the end of each loop. Choose slow, medium or fast. Space plays or pauses, and the left and right arrow keys step one hour. While it plays, auto-stretch is switched off so the colours stay fixed, and it comes back on when you pause.
 - Works on a phone, and keeps the last forecast so it still opens offline.
 
@@ -35,8 +37,9 @@ If this repository is published with GitHub Pages, the pages are at:
 
 Data comes from the free [Open-Meteo](https://open-meteo.com/) forecast API. These are derived estimates, not direct model outputs:
 
+- **Thermal top (planning page)** is found from the temperature profile: a parcel 0.5 K warmer than the surface air is lifted on a dry adiabat until it is no longer warmer than the model's air. The calculation uses the model's pressure-level temperatures, so it is coarse (a few levels). If a model gives no pressure levels it falls back to the model's boundary layer depth. The 0.5 K is a judgement, not a measured value, so check it against what you find in flight.
 - **Cloudbase** is estimated as 125 m per degree of temperature minus dew point.
-- **Thermal strength** is the convective velocity scale W*, from the boundary layer depth and surface heat flux.
+- **Thermal strength** is the convective velocity scale W*, from the thermal top (planning page) or the model's boundary layer depth (in-flight page) and the surface heat flux. The two pages can therefore differ a little.
 - **Shear (buoyancy/shear ratio)** is an approximation from the wind difference between the surface and 850 hPa. The thresholds are not the same as those used by RASP or SkySight, so do not compare them directly.
 - **Ground height** is the model's own elevation, not a terrain model, so it can be well off in hilly country.
 
