@@ -18,13 +18,14 @@ If this repository is published with GitHub Pages, the pages are at:
 - Maps: thermal top, cloudbase, thermal strength (with stipple for the buoyancy/shear ratio), winds, CAPE.
 - Switch between height above ground (AGL) and above sea level (ASL), set the colour range and banding, and add roads, towns, rivers and lakes.
 - Choose the margins around the task, or centre on your GPS position.
+- Wind barbs: a button cycles 10 m, 5000 ft and off. Barbs (staff into the wind, half feather 5 kt, full 10 kt, flag 50 kt) show on every map, and replace the arrows on the wind maps.
 - Animation: **Play** steps through the hours of the chosen day, or through every day (**Play: all days**). It pauses briefly at the end of each loop. Choose slow, medium or fast. Space plays or pauses, and the left and right arrow keys step one hour. While it plays, auto-stretch is switched off so the colours stay fixed, and it comes back on when you pause.
 - Works on a phone, and keeps the last forecast so it still opens offline.
 
 ## In-flight page
 
 - Opens on your GPS position and shows a small map (20, 40, 60 or 100 km half-width) with a glider symbol.
-- Tabs for Now, +1h and +2h. Values at your position: thermal top, cloudbase, thermal strength, shear, winds and CAPE.
+- Tabs for Now, +1h and +2h. A **Barbs** button shows 10 m or 5000 ft wind barbs on any map. Values at your position: thermal top, cloudbase, thermal strength, shear, winds and CAPE.
 - One data request of about 17 KB, refreshed only when the data is over 20 minutes old or you have moved a long way. Shows how much data it has used.
 - Keeps the last data and shows it when you have no signal.
 - Shows the task you last loaded on the planning page, if both pages are hosted on the same site.
