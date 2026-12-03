@@ -19,6 +19,7 @@ label{color:#bbb;font-size:12px}
 #err{padding:4px 12px;color:#ff8a80}
 button:disabled{opacity:.4;cursor:not-allowed}
 #sum{display:none;margin:6px auto 14px;padding:8px 12px;max-width:1100px;overflow-x:auto;color:#ddd}#sum h3{margin:4px 0 6px;font-size:15px;color:#fff}#sum h3 small{color:#999;font-weight:400}#sum table{border-collapse:collapse;width:100%}#sum th,#sum td{border:1px solid #3a3a3a;padding:5px 8px;text-align:left;white-space:nowrap}#sum td{color:#111;background:#e8e8e8}#sum th{background:#2b2b2b;font-size:12px;color:#ccc}#sum tr[data-d]{cursor:pointer}#sum tr.cur td:first-child{outline:2px solid #2f7de1;outline-offset:-2px}#sum td small{color:#333}
+#rband{background:#6a3fb5;border-color:#b79af0;color:#fff;font-weight:600}#rauto{background:#b07a00;border-color:#f0c040;color:#fff;font-weight:600}#rrst{background:#8a3030;border-color:#e07070;color:#fff}#rstr:checked{accent-color:#f0c040}
 button.bplan{background:#1f9d55;border-color:#2fd477;color:#fff;font-weight:600}button.bplan.on{background:#c0392b;border-color:#ff7b6b}
 #plan{display:none;margin:4px 10px;padding:8px 10px;background:#242424;border:1px solid #3a3a3a;border-radius:6px;color:#ddd}#plan .pb{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:6px}#plan input#pnm{width:170px;padding:5px;background:#111;color:#eee;border:1px solid #555;border-radius:4px;font:inherit}#plan input#prad,#plan input#pspd{width:58px}#plan input#pto{padding:4px;background:#111;color:#eee;border:1px solid #555;border-radius:4px;font:inherit}#ppr button{padding:3px 7px}#pbox{max-height:240px;overflow:auto}#plt{border-collapse:collapse;width:100%}#plt th{text-align:left;font-weight:600;color:#aaa;font-size:12px;padding:2px 6px;position:sticky;top:0;background:#242424}#plt td{padding:2px 6px;border-top:1px solid #333}#plt td.n{text-align:right;font-variant-numeric:tabular-nums}#plt input.pn{width:190px;padding:3px 5px;background:#111;color:#eee;border:1px solid #444;border-radius:3px;font:inherit}#plt input.pr{width:56px;padding:3px 5px;background:#111;color:#eee;border:1px solid #444;border-radius:3px;font:inherit}#plt tr.sel td{background:#4a4000}#plt button{padding:2px 8px;margin-right:4px}#psum{margin-top:6px;color:#fff}
 #gps{padding:3px 12px;color:#9f9;font:13px monospace;min-height:0}
@@ -70,11 +71,13 @@ const RAMP={
  sp:[[0,[255,255,255]],[500,[190,225,190]],[1000,[240,230,90]],[2000,[240,140,40]],[3500,[200,40,40]]],
  spw:[[0,[255,255,255]],[1,[190,225,190]],[2,[240,230,90]],[3,[240,140,40]],[5,[200,40,40]]],
  cu:[[0,[232,236,240]],[0.97,[222,230,238]],[1,[170,222,160]],[1.25,[90,185,90]],[1.5,[240,220,70]],[2,[240,140,40]],[3,[200,40,40]]],
+ t2:[[0,[70,90,200]],[10,[90,170,220]],[20,[120,200,100]],[28,[240,220,70]],[34,[240,140,40]],[40,[200,40,40]],[46,[130,20,60]]],
  cape:[[0,[240,240,240]],[100,[200,230,200]],[500,[240,230,90]],[1000,[240,150,40]],[2000,[200,40,40]]]};
 const PRODS={
  top:{label:'Thermal top (ft AGL)',short:'Thermal top',ramp:'top',unit:'ft'},
  cb:{label:'Est. cumulus base (ft AGL) - grey = blue/dry',short:'Cloudbase',ramp:'cb',unit:'ft'},
  cu:{label:'Cumulus potential (thermal top / cloudbase, over 1 = cumulus)',short:'Cumulus',ramp:'cu',unit:'top/base'},
+ t2:{label:'Surface temperature (°C, 2 m)',short:'Surface temp',ramp:'t2',unit:'°C'},
  w10:{label:'Wind 10 m (kt)',short:'Wind 10 m',ramp:'ws',unit:'kt',arrows:true},
  w850:{label:'Wind 850 hPa ~5000 ft (kt)',short:'Wind 5000 ft',ramp:'ws',unit:'kt',arrows:true},
  wst:{label:'Thermal strength W* (kt) + stipple = B/S ratio (approx.)',short:'Thermal strength',ramp:'wst',unit:'kt',stip:true},
@@ -304,7 +307,7 @@ function ptop(h,k,z0,lv){const T0=h.temperature_2m[k];if(T0==null)return NaN;con
  for(let i=1;i<L.length;i++){const f=Ts-9.8*(L[i][0]-z0)/1000-L[i][1];if(f<=0){const u=pf/(pf-f);return Math.max(0,pz+(L[i][0]-pz)*u-z0);}pz=L[i][0];pf=f;}
  return L[L.length-1][0]-z0;}
 function calc(RAWm,ELm,lv){
- const t=RAWm[0].time,out={},DT=[...new Set(t.map(x=>x.slice(0,10)))],NA=['bsr','wst','top','topA','cb','cbA','w10','d10','w850','d850','cape','rain','rainp'];
+ const t=RAWm[0].time,out={},DT=[...new Set(t.map(x=>x.slice(0,10)))],NA=['bsr','wst','top','topA','cb','cbA','w10','d10','w850','d850','cape','rain','rainp','t2'];
  for(const d of DT){out[d]={};
   const CV=RAWm.map(r=>{let s=0;for(const hh of [10,11,12,13,14,15,16]){const kk=t.indexOf(d+'T'+String(hh).padStart(2,'0')+':00');if(kk>=0&&r.sensible_heat_flux&&r.sensible_heat_flux[kk]!=null)s+=r.sensible_heat_flux[kk];}return s>0?1:-1;}); // models differ in sign convention for heat flux; daytime flux is upward
   for(const h of HOURS){
@@ -315,7 +318,7 @@ function calc(RAWm,ELm,lv){
     if(!isFinite(zi)&&T2!=null&&Td!=null&&s10!=null&&a10!=null){const bl=r.boundary_layer_height?r.boundary_layer_height[k]:null;zi=bl!=null?bl:NaN;}
     if(!isFinite(zi)){NA.forEach(n=>o[n].push(NaN));return;}
     ok++;const top=zi*FT,cb=125*Math.max(0,T2-Td)*FT;
-    o.top.push(top);o.topA.push(top+z0*FT);o.cb.push(cb);o.cbA.push(cb+z0*FT);o.w10.push(s10);o.d10.push(a10);
+    o.top.push(top);o.t2.push(T2);o.topA.push(top+z0*FT);o.cb.push(cb);o.cbA.push(cb+z0*FT);o.w10.push(s10);o.d10.push(a10);
     const s85=r.wind_speed_850hPa[k],a85=r.wind_direction_850hPa[k];o.w850.push(s85==null?NaN:s85);o.d850.push(a85==null?NaN:a85);o.cape.push(r.cape&&r.cape[k]!=null?r.cape[k]:0);o.rain.push(r.precipitation&&r.precipitation[k]!=null?r.precipitation[k]:0);o.rainp.push(r.precipitation_probability&&r.precipitation_probability[k]!=null?r.precipitation_probability[k]:0);
     const fl=r.sensible_heat_flux&&r.sensible_heat_flux[k]!=null?CV[pi]*r.sensible_heat_flux[k]:0,T=T2+273.15,B0=fl>0&&zi>50?9.81/T*fl/(1.15*1005):0;
     o.wst.push(B0>0?Math.cbrt(B0*zi)*1.944:0);
@@ -329,10 +332,10 @@ function avg(a){let s=0,n=0;a.forEach(x=>{if(isFinite(x)){s+=x;n++;}});return n?
 function vmean(sp,dr){let u=0,v=0,n=0;sp.forEach((s,i)=>{if(isFinite(s)&&isFinite(dr[i])){u+=-s*Math.sin(dr[i]*Math.PI/180);v+=-s*Math.cos(dr[i]*Math.PI/180);n++;}});if(!n)return [0,0];u/=n;v/=n;return [Math.hypot(u,v),(Math.atan2(-u,-v)*180/Math.PI+360)%360];}
 function meanSet(list){const M2={},dates=new Set();list.forEach(m=>Object.keys(m).forEach(d=>dates.add(d)));
  for(const d of [...dates].sort()){M2[d]={};for(const h of HOURS){const os=list.map(m=>m[d]&&m[d][h]).filter(Boolean);if(!os.length)continue;
-  const n=os[0].top.length,o={bsr:[],wst:[],top:[],topA:[],cb:[],cbA:[],w10:[],d10:[],w850:[],d850:[],cape:[],rain:[],rainp:[],spT:[],spW:[],nm:[]};
+  const n=os[0].top.length,o={bsr:[],wst:[],top:[],topA:[],cb:[],cbA:[],w10:[],d10:[],w850:[],d850:[],cape:[],rain:[],rainp:[],t2:[],spT:[],spW:[],nm:[]};
   for(let i=0;i<n;i++){const vs=os.filter(q=>isFinite(q.top[i]));
-   if(!vs.length){['bsr','wst','top','topA','cb','cbA','w10','d10','w850','d850','cape','rain','rainp','spT','spW','nm'].forEach(k=>o[k].push(0));continue;}
-   const g=k=>avg(vs.map(q=>q[k][i]));o.top.push(g('top'));o.topA.push(g('topA'));o.cb.push(g('cb'));o.cbA.push(g('cbA'));o.cape.push(g('cape')||0);o.rain.push(g('rain')||0);o.rainp.push(g('rainp')||0);o.wst.push(g('wst')||0);o.bsr.push(isFinite(g('bsr'))?g('bsr'):50);
+   if(!vs.length){['bsr','wst','top','topA','cb','cbA','w10','d10','w850','d850','cape','rain','rainp','t2','spT','spW','nm'].forEach(k=>o[k].push(0));continue;}
+   const g=k=>avg(vs.map(q=>q[k][i]));o.top.push(g('top'));o.t2.push(g('t2'));o.topA.push(g('topA'));o.cb.push(g('cb'));o.cbA.push(g('cbA'));o.cape.push(g('cape')||0);o.rain.push(g('rain')||0);o.rainp.push(g('rainp')||0);o.wst.push(g('wst')||0);o.bsr.push(isFinite(g('bsr'))?g('bsr'):50);
    const w1=vmean(vs.map(q=>q.w10[i]),vs.map(q=>q.d10[i])),w8=vmean(vs.map(q=>q.w850[i]),vs.map(q=>q.d850[i]));o.w10.push(w1[0]);o.d10.push(w1[1]);o.w850.push(w8[0]);o.d850.push(w8[1]);
    const tp=vs.map(q=>q.top[i]),ww=vs.map(q=>q.wst[i]);o.nm.push(vs.length);o.spT.push(vs.length>1?Math.max(...tp)-Math.min(...tp):0);o.spW.push(vs.length>1?Math.max(...ww)-Math.min(...ww):0);}
   M2[d][h]=o;}}
@@ -385,7 +388,7 @@ function renderSum(){const el=$('sum');if(!el)return;if(!SUMON||!G||!DATES.lengt
  const key=[DV,asl,day,CMP,Object.keys(FM).length,TASK.name].join('|');el.style.display='block';if(key===SUMKEY)return;SUMKEY=key;
  const P=sumPoint(),sp=cmpOK(),tk=asl?'topA':'top',ck=asl?'cbA':'cb',rows=[];
  for(const d of DATES){const hs=HOURS.filter(h=>F[d]&&F[d][h]);if(!hs.length)continue;
-  let pt=0,pw=0,pwh=0,pc=0,rs=0,rp=0;hs.forEach(h=>{const o=F[d][h],a=sample(o[tk],P.lat,P.lon),w=sample(o.wst,P.lat,P.lon),c=sample(o.cape,P.lat,P.lon);rs+=sample(o.rain,P.lat,P.lon);rp=Math.max(rp,sample(o.rainp,P.lat,P.lon));if(a>pt)pt=a;if(w>pw){pw=w;pwh=h;}if(c>pc)pc=c;});
+  let pt=0,pw=0,pwh=0,pc=0,rs=0,rp=0,tm=-99;hs.forEach(h=>{const o=F[d][h],tt=o.t2?sample(o.t2,P.lat,P.lon):NaN,_u=(tt>tm&&(tm=tt),0),a=sample(o[tk],P.lat,P.lon),w=sample(o.wst,P.lat,P.lon),c=sample(o.cape,P.lat,P.lon);rs+=sample(o.rain,P.lat,P.lon);rp=Math.max(rp,sample(o.rainp,P.lat,P.lon));if(a>pt)pt=a;if(w>pw){pw=w;pwh=h;}if(c>pc)pc=c;});
   const hm=hs.includes(14)?14:hs[Math.floor(hs.length/2)],o=F[d][hm],cb=sample(o[ck],P.lat,P.lon),topm=sample(o.top,P.lat,P.lon),cbg=sample(o.cb,P.lat,P.lon),blue=topm<cbg;
   const U=o.w850.map((s,i)=>-s*Math.sin(o.d850[i]*Math.PI/180)),V=o.w850.map((s,i)=>-s*Math.cos(o.d850[i]*Math.PI/180)),u=sample(U,P.lat,P.lon),v=sample(V,P.lat,P.lon),ws=Math.hypot(u,v),wd=(Math.atan2(-u,-v)*180/Math.PI+360)%360;
   const spr=sp?sample(o.spT,P.lat,P.lon):0,n=lead(d),rd=x=>Math.round(x/100)*100;
@@ -393,10 +396,10 @@ function renderSum(){const el=$('sum');if(!el)return;if(!SUMON||!G||!DATES.lengt
    '<td style="background:'+tint(asl?'topA':'top',pt)+'">'+rd(pt).toLocaleString()+'</td>'+
    '<td style="background:'+tint('wst',pw)+'">'+pw.toFixed(1)+' <small>'+String(pwh).padStart(2,'0')+'00</small></td>'+
    '<td>'+(blue?'blue / dry':rd(cb).toLocaleString())+'</td>'+
-   '<td>'+String(Math.round(wd)).padStart(3,'0')+'&deg;/'+Math.round(ws)+'</td>'+
+   '<td>'+String(Math.round(wd)).padStart(3,'0')+'&deg;/'+Math.round(ws)+'</td>'+'<td style="background:'+(tm>-90?tint('t2',tm):'none')+'">'+(tm>-90?Math.round(tm):'-')+'</td>'+
    '<td style="background:'+tint('cape',pc)+'">'+Math.round(pc)+'</td>'+'<td style="background:'+tint('rain',rs/3)+'">'+rs.toFixed(1)+'</td>'+'<td style="background:'+tint('rainp',rp)+'">'+Math.round(rp)+'%</td>'+
    (sp?'<td style="background:'+tint('sp',spr)+'">'+(spr<500?'good':spr<1000?'fair':'poor')+' <small>('+rd(spr)+' ft apart)</small></td>':'')+'</tr>');}
- el.innerHTML='<h3>Day summary at '+P.t+' <small>(click a row to show that day; top is ft '+(asl?'ASL':'AGL')+', cloudbase at 14:00)</small></h3><table><tr><th>Day</th><th>Peak top (ft '+(asl?'ASL':'AGL')+')</th><th>Peak W* (kt) / hour</th><th>Cloudbase 14:00 (ft '+(asl?'ASL':'AGL')+')</th><th>5000 ft wind (&deg;/kt)</th><th>Peak CAPE</th><th>Rain 0900-1800 (mm)</th><th>Max rain chance</th>'+(sp?'<th>Model agreement (top, 14:00)</th>':'')+'</tr>'+rows.join('')+'</table>'+
+ el.innerHTML='<h3>Day summary at '+P.t+' <small>(click a row to show that day; top is ft '+(asl?'ASL':'AGL')+', cloudbase at 14:00)</small></h3><table><tr><th>Day</th><th>Peak top (ft '+(asl?'ASL':'AGL')+')</th><th>Peak W* (kt) / hour</th><th>Cloudbase 14:00 (ft '+(asl?'ASL':'AGL')+')</th><th>5000 ft wind (&deg;/kt)</th><th>Max surface temp (&deg;C)</th><th>Peak CAPE</th><th>Rain 0900-1800 (mm)</th><th>Max rain chance</th>'+(sp?'<th>Model agreement (top, 14:00)</th>':'')+'</tr>'+rows.join('')+'</table>'+
   '<div class="hint">Values are sampled at one point and are model estimates. Rain is the total of the hourly forecast between 0900 and 1800 at that point; model rain is patchy, so treat it as a guide. Confidence falls after about 7 days (faded rows). '+(sp?'Agreement compares best match, ICON and GFS thermal tops: good = within 500 ft.':'Turn on Compare models to see how much the models agree.')+'</div>';
  el.querySelectorAll('tr[data-d]').forEach(tr=>tr.onclick=()=>{day=tr.dataset.d;ui();draw();});}
 
@@ -435,6 +438,7 @@ function ui(){
  sep(b);[['roads','Roads'],['towns','Towns'],['rivers','Rivers/lakes'],['wps','Waypoints']].forEach(([k,t])=>{const x=btn(b,t,()=>{SHOW[k]=!SHOW[k];ui();draw();});if(SHOW[k])x.classList.add('on');});
  sep(b);{const x=btn(b,'Radar: '+(RV.on?'on':'off'),radarToggle);if(RV.on)x.classList.add('on');x.title='Latest observed rain radar (RainViewer), drawn over the map. It shows what is falling now, not the forecast hour.';}
  if(RV.on){const y=btn(b,RV.loop?'Stop radar loop':'Radar loop (2 h)',rvLoop);if(RV.loop)y.classList.add('on');if(!rvAllowed()&&!RV.loop){y.disabled=true;y.title='Radar is observed data, so it is only shown for now and the next hour.';}}
+ {const x=btn(b,'Satellite: '+satLabel(),satToggle);if(SAT.mode!=='off')x.classList.add('on');x.title='Latest observed satellite cloud picture (JMA Himawari-9), drawn over the map: true colour in daylight, infrared day and night. Only for now and the next hour.';}
  sep(b);{const x=btn(b,'Wind style: '+(WSTYLE==='barbs'?'barbs':WSTYLE==='numbers'?'numbers':'arrows'),()=>{WSTYLE=WSTYLE==='arrows'?'barbs':WSTYLE==='barbs'?'numbers':'arrows';try{localStorage.setItem('gfWs',WSTYLE);}catch(e){}ui();draw();});x.classList.add('on');x.title='How wind is drawn: arrows, feather barbs (half 5 kt, full 10, flag 50) or numbers (from-direction/speed in kt).';}
  {const x=btn(b,'Wind on other maps: '+(BARB==='w10'?'10 m':BARB==='w850'?'5000 ft':'off'),()=>{BARB=BARB==='off'?'w10':BARB==='w10'?'w850':'off';try{localStorage.setItem('gfBarb',BARB);}catch(e){}ui();draw();});if(BARB!=='off')x.classList.add('on');x.title='Overlay wind on the thermal, cloudbase and other maps, in the style chosen at left.';}
  sep(b);{const x=btn(b,'Stipple overlay',()=>{stip=!stip;ui();draw();});if(stip)x.classList.add('on');}
@@ -492,7 +496,7 @@ function rkey(){return prod+(asl&&(prod==='top'||prod==='cb')?'A':'');}
 function cuArr(d){const o=new Float32Array(d.top.length);for(let i=0;i<o.length;i++){const c=d.cb[i],tp=d.top[i];o[i]=c>0&&isFinite(c)&&isFinite(tp)?Math.min(3,tp/c):0;}return o;}
 function draw(){
  const P=PRODS[prod];let USED=VSEL;
- let d=(VSEL!=='mean'&&!P.cmp&&FM[VSEL]&&FM[VSEL][day]&&FM[VSEL][day][hour])?FM[VSEL][day][hour]:null;if(!d){USED='mean';d=F[day]&&F[day][hour];}if(!d||!G)return;
+ let d=(VSEL!=='mean'&&!P.cmp&&FM[VSEL]&&FM[VSEL][day]&&FM[VSEL][day][hour])?FM[VSEL][day][hour]:null;if(!d){USED='mean';d=F[day]&&F[day][hour];}if(!d||!G)return;if(prod==='t2'&&!d.t2)err.textContent='Surface temperature needs a fresh forecast: press Refresh data.';
  const B=G.B,MOB=useMob();MOBG=MOB;
  const W0=MOB?Math.max(300,Math.floor(document.documentElement.clientWidth)):0,dpr=MOB?Math.min(3,window.devicePixelRatio||1):1;
  const PL0=asl?P.label.replace('AGL','ASL'):P.label,LD=lead(day);
@@ -503,7 +507,7 @@ function draw(){
  cv.width=Math.round(CW*dpr);cv.height=Math.round(CH*dpr);cv.style.width=MOB?CW+'px':'';cv.style.height=MOB?CH+'px':'';
  ctx.setTransform(dpr,0,0,dpr,0,0);ctx.lineJoin='round';ctx.fillStyle='#fff';ctx.fillRect(0,0,CW,CH);
  const X=lon=>ML+(lon-B.w)/(B.e-B.w)*MW,Y=lat=>MT+(B.n-lat)/(B.n-B.s)*MH;
- const vec=P.arrows?(prod==='w10'?[d.w10,d.d10]:[d.w850,d.d850]):null,sc=vec?vec[0]:(prod==='cu'?cuArr(d):d[asl&&(prod==='top'||prod==='cb')?prod+'A':prod]),RN=asl&&(prod==='top'||prod==='cb')?prod+'A':P.ramp,PL=(asl?P.label.replace('AGL','ASL'):P.label)+(cmpOK()?' ['+(USED==='mean'?'mean of '+Object.keys(FM).length+' models':MODELS.find(m=>m.k===USED).n+(VSEL!=='mean'&&USED==='mean'?'':''))+']':'');
+ const vec=P.arrows?(prod==='w10'?[d.w10,d.d10]:[d.w850,d.d850]):null,sc=vec?vec[0]:(prod==='cu'?cuArr(d):prod==='t2'&&!d.t2?new Float32Array(d.top.length).fill(NaN):d[asl&&(prod==='top'||prod==='cb')?prod+'A':prod]),RN=asl&&(prod==='top'||prod==='cb')?prod+'A':P.ramp,PL=(asl?P.label.replace('AGL','ASL'):P.label)+(cmpOK()?' ['+(USED==='mean'?'mean of '+Object.keys(FM).length+' models':MODELS.find(m=>m.k===USED).n+(VSEL!=='mean'&&USED==='mean'?'':''))+']':'');
  const RKEY=prod+(asl&&(prod==='top'||prod==='cb')?'A':''),RS=RAMP[RN],RV=RS[RS.length-1][0],NB=+(RG.bands||0);
  let lo=0,hi=RV;const mine=RG.r&&RG.r[RKEY];
  if(RG.auto||(RG.autoOnce===RKEY&&!mine)){const a=Array.from(sc).filter(isFinite).sort((x,y)=>x-y);if(a.length){lo=a[Math.floor(a.length*0.02)];hi=a[Math.ceil(a.length*0.98)-1];const nice=Math.pow(10,Math.floor(Math.log10(Math.max(1e-9,hi-lo))))/10;lo=Math.floor(lo/nice)*nice;hi=Math.ceil(hi/nice)*nice;}}
@@ -518,7 +522,7 @@ function draw(){
    const o=(py*MW+px)*4;img.data[o]=c[0];img.data[o+1]=c[1];img.data[o+2]=c[2];img.data[o+3]=255;}}
  {const oc=document.createElement('canvas');oc.width=MW;oc.height=MH;oc.getContext('2d').putImageData(img,0,0);ctx.drawImage(oc,ML,MT);}
  if(P.stip||stip)stipple(d,B,ML,MT,MW,MH);
- VIEWB=B;const RADNOTE=rvDraw(ctx,X,Y,B,ML,MT,MW,MH);
+ VIEWB=B;const RADNOTE=[satDraw(ctx,X,Y,B,ML,MT,MW,MH),rvDraw(ctx,X,Y,B,ML,MT,MW,MH)].filter(Boolean).join(' ');
  // graticule
  const gs=(B.e-B.w)>3||(B.n-B.s)>3?1:0.5;
  ctx.strokeStyle='rgba(0,0,0,.25)';ctx.fillStyle='#000';ctx.font=MOB?'10px sans-serif':'12px sans-serif';ctx.lineWidth=1;
@@ -633,6 +637,26 @@ function rvDraw(c,X,Y,Bd,ML,MT,MW,MH){if(!RV.on)return '';
  c.restore();return 'Radar (RainViewer): '+new Date(fr.time*1000).toLocaleTimeString('en-AU',{hour:'2-digit',minute:'2-digit',hour12:false})+' observed, not the forecast hour.'+(RV.err?' '+RV.err:'');}
 function rvAllowed(){const off=G&&G.off!=null?G.off*1000:-new Date().getTimezoneOffset()*60000;return Date.parse(day+'T'+String(hour).padStart(2,'0')+':00:00Z')<=Date.now()+off+3600e3;}
 function rvRedraw(){clearTimeout(RV.rt);RV.rt=setTimeout(()=>{if(G)draw();},150);}
+/* ---------- satellite (JMA Himawari-9 web tiles: true colour or infrared, observed, about 10 min old; max zoom 5) ---------- */
+const SAT={mode:(()=>{try{const v=localStorage.getItem('gfSat');return v==='rgb'||v==='ir'?v:'off';}catch(e){return 'off';}})(),times:null,t:0,img:{},starting:false,err:''};
+async function satIndex(){const r=await fetch('https://www.jma.go.jp/bosai/himawari/data/satimg/targetTimes_fd.json');const j=await r.json();if(!Array.isArray(j)||!j.length)throw new Error('no satellite times');
+ const last=j[j.length-1].validtime;if(!SAT.times||SAT.times.v!==last)SAT.img={};SAT.times={b:j[j.length-1].basetime,v:last};SAT.t=Date.now();SAT.err='';}
+function satImg(x,y,z){const band=SAT.mode==='ir'?'B13/TBB':'REP/ETC',k=SAT.mode+'/'+SAT.times.v+'/'+z+'/'+x+'/'+y;let im=SAT.img[k];
+ if(im)return im.complete&&im.naturalWidth&&!im._bad?im:null;
+ im=new Image();im.crossOrigin='anonymous';try{used+=20480;}catch(e){}
+ im.onload=()=>rvRedraw();im.onerror=()=>{im._bad=true;SAT.err='Some satellite tiles could not be loaded.';};
+ im.src='https://www.jma.go.jp/bosai/himawari/data/satimg/'+SAT.times.b+'/fd/'+SAT.times.v+'/'+band+'/'+z+'/'+x+'/'+y+'.jpg';SAT.img[k]=im;return null;}
+function satDraw(c,X,Y,Bd,ML,MT,MW,MH){if(SAT.mode==='off')return '';
+ if(!rvAllowed())return 'Satellite hidden: this map is more than 1 hour ahead.';
+ if(!SAT.times||Date.now()-SAT.t>10*60e3){if(!SAT.starting){SAT.starting=true;satIndex().then(()=>{SAT.starting=false;rvRedraw();}).catch(e=>{SAT.starting=false;SAT.err='Satellite unavailable ('+(e.message||e)+').';rvRedraw();});}if(!SAT.times)return SAT.err||'Satellite loading...';}
+ c.save();c.beginPath();c.rect(ML,MT,MW,MH);c.clip();c.imageSmoothingEnabled=true;c.imageSmoothingQuality='high';
+ if(SAT.mode==='ir'){c.globalCompositeOperation='screen';c.globalAlpha=.9;}else c.globalAlpha=.62;
+ rvTiles(Bd.w,Bd.e,Bd.s,Bd.n,5).forEach(([x,y,zz])=>{const im=satImg(x,y,zz);if(!im)return;const b=rvBox(x,y,zz),x0=X(b.w),x1=X(b.e),y0=Y(b.n),y1=Y(b.s);c.drawImage(im,x0,y0,x1-x0,y1-y0);});
+ c.restore();const v=SAT.times.v,d=new Date(Date.UTC(+v.slice(0,4),+v.slice(4,6)-1,+v.slice(6,8),+v.slice(8,10),+v.slice(10,12)));
+ return 'Satellite (JMA Himawari-9): '+d.toLocaleTimeString('en-AU',{hour:'2-digit',minute:'2-digit',hour12:false})+' observed.'+(SAT.err?' '+SAT.err:'');}
+function satLabel(){return SAT.mode==='rgb'?'colour':SAT.mode==='ir'?'infrared':'off';}
+function satNext(){SAT.mode=SAT.mode==='off'?'rgb':SAT.mode==='rgb'?'ir':'off';}
+function satToggle(){satNext();try{localStorage.setItem('gfSat',SAT.mode);}catch(e){}ui();draw();}
 function radarToggle(){RV.on=!RV.on;try{localStorage.setItem('gfRadar',RV.on?'1':'0');}catch(e){}if(!RV.on&&RV.loop){clearInterval(RV.loop);RV.loop=null;RV.fi=null;}ui();draw();}
 function rvLoop(){if(!RV.loop&&!rvAllowed())return;if(RV.loop){clearInterval(RV.loop);RV.loop=null;RV.fi=null;ui();draw();return;}if(!RV.j||!G||!VIEWB)return;
  const n=RV.j.radar.past.length,tl=rvTiles(VIEWB.w,VIEWB.e,VIEWB.s,VIEWB.n,7);st.textContent='Loading radar frames...';

@@ -9,6 +9,8 @@ body{margin:0;background:#101214;color:#eee;font:15px system-ui,sans-serif;max-w
 .row{display:flex;flex-wrap:wrap;gap:4px;padding:5px 6px;background:#181b1e}
 button{font:inherit;color:#eee;background:#2b3036;border:1px solid #444b53;border-radius:6px;padding:9px 11px;flex:1 1 auto;min-width:48px}
 button.on{background:#2f7de1;border-color:#2f7de1;color:#fff}
+button.k1{background:#5b3fa8;border-color:#b79af0;color:#fff;font-weight:600}button.k1.on{background:#8e5cf0;border-color:#d9c8ff}
+button.k2{background:#8a6200;border-color:#f0c040;color:#fff;font-weight:600}button.k2.on{background:#d9a000;border-color:#ffe08a;color:#000}
 #wrap{position:relative;background:#fff;line-height:0}
 #wrap canvas{display:block;width:100%;height:auto}
 #o{position:absolute;left:0;top:0;pointer-events:none}
@@ -37,8 +39,9 @@ const RAMP={top:[[0,[40,40,110]],[2000,[60,110,200]],[4000,[70,180,170]],[6000,[
  ws:[[0,[240,240,240]],[8,[150,210,240]],[15,[80,170,90]],[22,[240,210,60]],[30,[230,90,40]],[40,[160,30,120]]],
  wst:[[0,[250,250,250]],[2,[214,232,246]],[4,[176,218,196]],[6,[242,228,128]],[8,[240,152,64]],[10,[205,55,55]]],
  cu:[[0,[232,236,240]],[0.97,[222,230,238]],[1,[170,222,160]],[1.25,[90,185,90]],[1.5,[240,220,70]],[2,[240,140,40]],[3,[200,40,40]]],
+ t:[[0,[70,90,200]],[10,[90,170,220]],[20,[120,200,100]],[28,[240,220,70]],[34,[240,140,40]],[40,[200,40,40]],[46,[130,20,60]]],
  cape:[[0,[240,240,240]],[100,[200,230,200]],[500,[240,230,90]],[1000,[240,150,40]],[2000,[200,40,40]]]};
-const PR={top:{n:'Thermal top',u:'ft',r:'top',h:1},cb:{n:'Cloudbase',u:'ft',r:'cb',h:1},cu:{n:'Cumulus',u:'top/base',r:'cu'},wst:{n:'Thermals',u:'kt W*',r:'wst',stip:1},w85:{n:'Wind 5000',u:'kt',r:'ws',arr:1},w10:{n:'Wind sfc',u:'kt',r:'ws',arr:1},cape:{n:'CAPE',u:'J/kg',r:'cape'}};
+const PR={top:{n:'Thermal top',u:'ft',r:'top',h:1},cb:{n:'Cloudbase',u:'ft',r:'cb',h:1},cu:{n:'Cumulus',u:'top/base',r:'cu'},t:{n:'Surface temp',u:'°C',r:'t'},wst:{n:'Thermals',u:'kt W*',r:'wst',stip:1},w85:{n:'Wind 5000',u:'kt',r:'ws',arr:1},w10:{n:'Wind sfc',u:'kt',r:'ws',arr:1},cape:{n:'CAPE',u:'J/kg',r:'cape'}};
 function ls(k){try{return JSON.parse(localStorage.getItem(k));}catch(e){return null;}}
 function lss(k,v){try{localStorage.setItem(k,JSON.stringify(v));}catch(e){}}
 let S=Object.assign({barb:'off',prod:'top',hi:0,asl:false,band:false,auto:true,R:60,pos:null},ls('gfF')||{});
@@ -66,13 +69,13 @@ async function getData(){
  fetching=false;info();}
 function build(a,c,dLat,dLon){
  const t=a[0].hourly.time.map(x=>Date.parse(x+':00Z')),n=t.length,H=[];
- for(let h=0;h<n;h++){const o={top:[],cb:[],e:[],w10:[],d10:[],w85:[],d85:[],cape:[],wst:[],bsr:[]};
+ for(let h=0;h<n;h++){const o={t:[],top:[],cb:[],e:[],w10:[],d10:[],w85:[],d85:[],cape:[],wst:[],bsr:[]};
   a.forEach(p=>{const r=p.hourly,el=(p.elevation||0)*FT;
    const zi=r.boundary_layer_height[h],T=r.temperature_2m[h]+273.15,fl=r.shortwave_radiation[h]>50?Math.abs(r.sensible_heat_flux[h]):0;
    const B0=fl>0&&zi>50?9.81/T*fl/(1.15*1005):0;
    const s1=r.wind_speed_10m[h]*0.5144,a1=r.wind_direction_10m[h]*D,s2=r.wind_speed_850hPa[h]*0.5144,a2=r.wind_direction_850hPa[h]*D;
    const dU=Math.max(1,Math.hypot(-s2*Math.sin(a2)+s1*Math.sin(a1),-s2*Math.cos(a2)+s1*Math.cos(a1))),us=0.08*Math.max(1,s1);
-   o.top.push(Math.round(zi*FT));o.cb.push(Math.round(125*Math.max(0,r.temperature_2m[h]-r.dew_point_2m[h])*FT));o.e.push(Math.round(el));
+   o.t.push(+r.temperature_2m[h].toFixed(1));o.top.push(Math.round(zi*FT));o.cb.push(Math.round(125*Math.max(0,r.temperature_2m[h]-r.dew_point_2m[h])*FT));o.e.push(Math.round(el));
    o.w10.push(r.wind_speed_10m[h]);o.d10.push(r.wind_direction_10m[h]);o.w85.push(r.wind_speed_850hPa[h]);o.d85.push(r.wind_direction_850hPa[h]);o.cape.push(r.cape[h]);
    o.wst.push(+(B0>0?Math.cbrt(B0*zi)*1.944:0).toFixed(1));o.bsr.push(+Math.min(50,B0*zi/(us*us*dU)).toFixed(1));});
   H.push(o);}
@@ -103,6 +106,26 @@ function rvDraw(c,X,Y,Bd,ML,MT,MW,MH){if(!RV.on)return '';
  c.restore();return 'Radar (RainViewer): '+new Date(fr.time*1000).toLocaleTimeString('en-AU',{hour:'2-digit',minute:'2-digit',hour12:false})+' observed, not the forecast hour.'+(RV.err?' '+RV.err:'');}
 function rvAllowed(){return S.hi<=1;}
 function rvRedraw(){clearTimeout(RV.rt);RV.rt=setTimeout(()=>{if(G)drawBase();info();},200);}
+/* ---------- satellite (JMA Himawari-9 web tiles: true colour or infrared, observed, about 10 min old; max zoom 5) ---------- */
+const SAT={mode:'off',times:null,t:0,img:{},starting:false,err:''};
+async function satIndex(){const r=await fetch('https://www.jma.go.jp/bosai/himawari/data/satimg/targetTimes_fd.json');const j=await r.json();if(!Array.isArray(j)||!j.length)throw new Error('no satellite times');
+ const last=j[j.length-1].validtime;if(!SAT.times||SAT.times.v!==last)SAT.img={};SAT.times={b:j[j.length-1].basetime,v:last};SAT.t=Date.now();SAT.err='';}
+function satImg(x,y,z){const band=SAT.mode==='ir'?'B13/TBB':'REP/ETC',k=SAT.mode+'/'+SAT.times.v+'/'+z+'/'+x+'/'+y;let im=SAT.img[k];
+ if(im)return im.complete&&im.naturalWidth&&!im._bad?im:null;
+ im=new Image();im.crossOrigin='anonymous';try{used+=20480;}catch(e){}
+ im.onload=()=>rvRedraw();im.onerror=()=>{im._bad=true;SAT.err='Some satellite tiles could not be loaded.';};
+ im.src='https://www.jma.go.jp/bosai/himawari/data/satimg/'+SAT.times.b+'/fd/'+SAT.times.v+'/'+band+'/'+z+'/'+x+'/'+y+'.jpg';SAT.img[k]=im;return null;}
+function satDraw(c,X,Y,Bd,ML,MT,MW,MH){if(SAT.mode==='off')return '';
+ if(!rvAllowed())return 'Satellite hidden: this map is more than 1 hour ahead.';
+ if(!SAT.times||Date.now()-SAT.t>10*60e3){if(!SAT.starting){SAT.starting=true;satIndex().then(()=>{SAT.starting=false;rvRedraw();}).catch(e=>{SAT.starting=false;SAT.err='Satellite unavailable ('+(e.message||e)+').';rvRedraw();});}if(!SAT.times)return SAT.err||'Satellite loading...';}
+ c.save();c.beginPath();c.rect(ML,MT,MW,MH);c.clip();c.imageSmoothingEnabled=true;c.imageSmoothingQuality='high';
+ if(SAT.mode==='ir'){c.globalCompositeOperation='screen';c.globalAlpha=.9;}else c.globalAlpha=.62;
+ rvTiles(Bd.w,Bd.e,Bd.s,Bd.n,5).forEach(([x,y,zz])=>{const im=satImg(x,y,zz);if(!im)return;const b=rvBox(x,y,zz),x0=X(b.w),x1=X(b.e),y0=Y(b.n),y1=Y(b.s);c.drawImage(im,x0,y0,x1-x0,y1-y0);});
+ c.restore();const v=SAT.times.v,d=new Date(Date.UTC(+v.slice(0,4),+v.slice(4,6)-1,+v.slice(6,8),+v.slice(8,10),+v.slice(10,12)));
+ return 'Satellite (JMA Himawari-9): '+d.toLocaleTimeString('en-AU',{hour:'2-digit',minute:'2-digit',hour12:false})+' observed.'+(SAT.err?' '+SAT.err:'');}
+function satLabel(){return SAT.mode==='rgb'?'colour':SAT.mode==='ir'?'infrared':'off';}
+function satNext(){SAT.mode=SAT.mode==='off'?'rgb':SAT.mode==='rgb'?'ir':'off';}
+
 
 /* ---------- map ---------- */
 function drawBase(){
@@ -111,7 +134,7 @@ function drawBase(){
  const R=S.R,cl=Math.cos(VC.lat*D),X=lon=>(lon-VC.lon)*KM*cl/(2*R)*MW+MW/2,Y=lat=>MH/2-(lat-VC.lat)*KM/(2*R)*MH;
  cv.width=ov.width=Math.round(W*dpr);cv.height=ov.height=Math.round(CH*dpr);cv.style.height=ov.style.height='auto';
  ctx.setTransform(dpr,0,0,dpr,0,0);ctx.fillStyle='#fff';ctx.fillRect(0,0,W,CH);ctx.lineJoin='round';ctx.lineCap='round';
- const asl=S.asl&&P.h,key=P.r,field=P.arr?(S.prod==='w85'?o.w85:o.w10):S.prod==='cu'?o.top.map((v,i)=>o.cb[i]>0?Math.min(3,v/o.cb[i]):0):S.prod==='top'||S.prod==='cb'?(asl?o[S.prod].map((v,i)=>v+o.e[i]):o[S.prod]):o[S.prod];
+ const asl=S.asl&&P.h,key=P.r,field=P.arr?(S.prod==='w85'?o.w85:o.w10):S.prod==='t'?(o.t||o.top.map(()=>NaN)):S.prod==='cu'?o.top.map((v,i)=>o.cb[i]>0?Math.min(3,v/o.cb[i]):0):S.prod==='top'||S.prod==='cb'?(asl?o[S.prod].map((v,i)=>v+o.e[i]):o[S.prod]):o[S.prod];
  let rn=key,sc=1;if(asl){sc=S.prod==='top'?1.25:1.3;}
  const stops=RAMP[rn],RV=stops[stops.length-1][0]*sc;let lo=0,hi=RV;
  if(S.auto&&S.prod!=='cu'){const f=Array.from(field).sort((x,y)=>x-y);lo=f[0];hi=f[f.length-1];const sp=hi-lo,pad=sp*0.1;lo-=pad;hi+=pad;if(S.prod==='wst'||S.prod==='cape'||P.arr)lo=Math.max(0,lo);if(hi-lo<RV*0.08){const m=(hi+lo)/2;lo=m-RV*0.04;hi=m+RV*0.04;}}
@@ -124,7 +147,7 @@ function drawBase(){
  const tc=document.createElement('canvas');tc.width=MW;tc.height=MH;tc.getContext('2d').putImageData(img,0,0);ctx.drawImage(tc,0,0);
  if(P.stip){ctx.fillStyle='rgba(0,0,0,.75)';ctx.beginPath();for(let cy=0;cy<MH/4;cy++)for(let cx=0;cx<MW/4;cx++){const px=cx*4+hh(cx,cy)*4,py=cy*4+hh(cy,cx+9)*4;if(px>=MW||py>=MH)continue;
   const b=samp(o.bsr,VC.lat+(MH/2-py)/MH*2*R/KM,VC.lon+(px-MW/2)/MW*2*R/(KM*cl)),dn=Math.max(0,Math.min(1,1-b/10));if(hh(cx+3,cy)<dn*0.95){const r=0.6+dn*0.8;ctx.moveTo(px+r,py);ctx.arc(px,py,r,0,6.2832);}}ctx.fill();}
- const RADNOTE=rvDraw(ctx,X,Y,{w:VC.lon-R/(KM*cl),e:VC.lon+R/(KM*cl),s:VC.lat-R/KM,n:VC.lat+R/KM},0,0,MW,MH);
+ const BB={w:VC.lon-R/(KM*cl),e:VC.lon+R/(KM*cl),s:VC.lat-R/KM,n:VC.lat+R/KM},RADNOTE=[satDraw(ctx,X,Y,BB,0,0,MW,MH),rvDraw(ctx,X,Y,BB,0,0,MW,MH)].filter(Boolean).join(' ');
  ctx.save();ctx.beginPath();ctx.rect(0,0,MW,MH);ctx.clip();
  const path=l=>{ctx.beginPath();l.forEach((p,i)=>i?ctx.lineTo(X(p[0]),Y(p[1])):ctx.moveTo(X(p[0]),Y(p[1])));};
  [[0,5,'rgba(255,255,255,.85)'],[0,2.4,'#222'],[1,1.2,'#444']].forEach(([cls,w,cc])=>{ctx.lineWidth=w;ctx.strokeStyle=cc;BASE.roads.forEach(r=>{if(r[0]===cls||(cls===0&&r[0]===1&&w>2.5&&false)){path(r[1]);ctx.stroke();}});});
@@ -175,12 +198,13 @@ function drawPos(){if(!VIEW)return;const v=VIEW;oc.setTransform(1,0,0,1,0,0);oc.
 
 /* ---------- values at the glider ---------- */
 function panel(){const g=$('vals');if(!G){g.innerHTML='';return;}const p=POS||S.pos||VC||G.c,o=G.H[hidx()];
- const f=a=>samp(a,p.lat,p.lon),top=f(o.top),cb=f(o.cb),el=f(o.e),w=f(o.wst),b=f(o.bsr),cp=f(o.cape);
+ const f=a=>samp(a,p.lat,p.lon),tt=o.t?f(o.t):NaN,top=f(o.top),cb=f(o.cb),el=f(o.e),w=f(o.wst),b=f(o.bsr),cp=f(o.cape);
  const ang=(s,d)=>{const U=o[s].map((v,i)=>-v*Math.sin(o[d][i]*D)),V=o[s].map((v,i)=>-v*Math.cos(o[d][i]*D)),u=f(U),v=f(V),sp=Math.hypot(u,v);let dir=(Math.atan2(-u,-v)/D+360)%360;return [Math.round(sp),String(Math.round(dir)).padStart(3,'0')];};
  const w85=ang('w85','d85'),w10=ang('w10','d10'),fmt=v=>Math.round(v/10)*10,blue=top<cb;
  const card=(t,m,s)=>'<div class="c"><b>'+t+'</b><span>'+m+'</span><small>'+(s||'&nbsp;')+'</small></div>';
  g.innerHTML=card('THERMAL TOP',fmt(top).toLocaleString()+' ft AGL',fmt(top+el).toLocaleString()+' ft ASL')+
   card('CLOUDBASE',blue?'Blue / dry':fmt(cb).toLocaleString()+' ft AGL',blue?'top '+fmt(top).toLocaleString()+' AGL':fmt(cb+el).toLocaleString()+' ft ASL')+
+  card('SURFACE TEMP',isFinite(tt)?tt.toFixed(1)+' °C':'refresh',isFinite(tt)?'2 m, model':'needs new data')+
   card('CUMULUS',blue||cb<=0?'None (blue)':(top/cb).toFixed(2)+(top/cb>=1.5?' deep':top/cb>=1.25?' good':' few'),'top / base, over 1 = cloud')+
   card('THERMAL STRENGTH',w.toFixed(1)+' kt W*',(w*0.514).toFixed(1)+' m/s  (avg climb ~0.6-0.8x)')+
   card('SHEAR (B/S)',b.toFixed(1),b<3?'broken thermals likely':b<6?'ragged':'organised')+
@@ -189,14 +213,15 @@ function panel(){const g=$('vals');if(!G){g.innerHTML='';return;}const p=POS||S.
 
 /* ---------- UI ---------- */
 function ui(){const b1=$('b1'),b2=$('b2');b1.innerHTML=b2.innerHTML='';
- const B=(p,t,on,f)=>{const x=document.createElement('button');x.textContent=t;if(on)x.className='on';x.onclick=f;p.appendChild(x);};
+ const B=(p,t,on,f)=>{const x=document.createElement('button');x.textContent=t;if(on)x.className='on';x.onclick=f;p.appendChild(x);return x;};
  for(const k in PR)B(b1,PR[k].n,S.prod===k,()=>{S.prod=k;save();ui();drawBase();});
  ['Now','+1h','+2h'].forEach((t,i)=>B(b2,t,S.hi===i,()=>{S.hi=i;save();ui();drawBase();panel();}));
  B(b2,S.asl?'ASL':'AGL',false,()=>{S.asl=!S.asl;save();ui();drawBase();});
- B(b2,'Bands',S.band,()=>{S.band=!S.band;save();ui();drawBase();});
- B(b2,'Auto rng',S.auto,()=>{S.auto=!S.auto;save();ui();drawBase();});
+ B(b2,'Bands: '+(S.band?'on':'off'),S.band,()=>{S.band=!S.band;save();ui();drawBase();}).classList.add('k1');
+ B(b2,'Auto rng: '+(S.auto?'on':'off'),S.auto,()=>{S.auto=!S.auto;save();ui();drawBase();}).classList.add('k2');
  B(b2,'Barbs: '+(S.barb==='w10'?'10 m':S.barb==='w85'?'5000':'off'),S.barb!=='off',()=>{S.barb=S.barb==='off'?'w10':S.barb==='w10'?'w85':'off';save();ui();drawBase();});
  B(b2,'Radar',RV.on,()=>{RV.on=!RV.on;ui();drawBase();});
+ B(b2,'Satellite: '+satLabel(),SAT.mode!=='off',()=>{satNext();ui();drawBase();});
  B(b2,S.R+' km',false,()=>{S.R=S.R===20?40:S.R===40?60:S.R===60?100:20;save();ui();VC=centre()||VC;getData();});
  B(b2,'Refresh',false,()=>{VC=centre()||VC;getData();});
  B(b2,'GPS',WATCH!==null,gpsToggle);
